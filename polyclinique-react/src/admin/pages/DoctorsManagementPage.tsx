@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { DataTable, Badge, Button, Modal, ImageUpload } from '../components/ui';
 import { TableColumn } from '../../types/admin';
-import { Staff, Education, Schedule } from '../../types';
+import { Staff, Education } from '../../types';
 
 /**
  * Doctors/Staff Management Page
@@ -156,14 +156,14 @@ const DoctorsManagementPage = () => {
       sortable: true,
       render: (value) => {
         const dept = departments.find(d => d.id === value);
-        return <Badge variant="secondary">{dept?.label || value}</Badge>;
+        return <Badge variant="secondary">{dept?.label || String(value)}</Badge>;
       },
     },
     {
       key: 'experience',
       label: 'Expérience',
       sortable: true,
-      render: (value) => <span>{value} ans</span>,
+      render: (value) => <span>{String(value)} ans</span>,
     },
     {
       key: 'rating',

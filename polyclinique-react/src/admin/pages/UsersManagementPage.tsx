@@ -21,6 +21,7 @@ const mockUsers: AdminUser[] = [
     isActive: true,
     lastLogin: '2026-01-29T10:00:00Z',
     createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2026-01-29T10:00:00Z',
   },
   {
     id: 'admin-002',
@@ -33,6 +34,7 @@ const mockUsers: AdminUser[] = [
     isActive: true,
     lastLogin: '2026-01-28T14:30:00Z',
     createdAt: '2024-06-15T00:00:00Z',
+    updatedAt: '2026-01-28T14:30:00Z',
   },
   {
     id: 'admin-003',
@@ -45,6 +47,7 @@ const mockUsers: AdminUser[] = [
     isActive: true,
     lastLogin: '2026-01-27T09:15:00Z',
     createdAt: '2024-09-01T00:00:00Z',
+    updatedAt: '2026-01-27T09:15:00Z',
   },
   {
     id: 'admin-004',
@@ -57,12 +60,14 @@ const mockUsers: AdminUser[] = [
     isActive: false,
     lastLogin: '2025-12-15T11:00:00Z',
     createdAt: '2025-01-01T00:00:00Z',
+    updatedAt: '2025-12-15T11:00:00Z',
   },
 ];
 
 const roleLabels: Record<AdminRole, { label: string; color: 'secondary' | 'warning' | 'info' | 'default' }> = {
   super_admin: { label: 'Super Admin', color: 'secondary' },
   admin: { label: 'Administrateur', color: 'warning' },
+  manager: { label: 'Manager', color: 'info' },
   editor: { label: 'Éditeur', color: 'info' },
   viewer: { label: 'Lecteur', color: 'default' },
 };

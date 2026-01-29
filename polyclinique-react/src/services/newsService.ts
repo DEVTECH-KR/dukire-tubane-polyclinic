@@ -2,7 +2,6 @@ import api from './api';
 import {
   NewsArticle,
   NewsCategory,
-  NewsFilters,
   NewsListResponse,
   Announcement,
   Event,

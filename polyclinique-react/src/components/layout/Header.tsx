@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { LanguageSwitcher } from '../common';
+// LanguageSwitcher temporarily disabled
+// import { LanguageSwitcher } from '../common';
 
 interface HeaderProps {
   bannerHeight?: number;

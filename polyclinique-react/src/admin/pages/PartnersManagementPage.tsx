@@ -1,20 +1,20 @@
 import { useState, useEffect } from 'react';
 import { DataTable, Badge, Button, Modal } from '../components/ui';
 import { TableColumn } from '../../types/admin';
-import { Partner, PartnershipApplication, PartnerCategory, PartnerTier } from '../../types/partner';
+import { Partner, PartnershipApplication, PartnerCategory, PartnershipTier } from '../../types/partner';
 
-// Mock data
+// Mock data - aligned with Partner type
 const mockPartners: Partner[] = [
-  { id: '1', name: 'Ministère de la Santé', logo: '', website: 'https://health.gov.bi', description: 'Partenariat officiel avec le ministère', category: 'government', tier: 'platinum', since: '2018', isFeatured: true, isActive: true, order: 1 },
-  { id: '2', name: 'OMS Burundi', logo: '', website: 'https://who.int', description: 'Organisation Mondiale de la Santé', category: 'ngo', tier: 'gold', since: '2019', isFeatured: true, isActive: true, order: 2 },
-  { id: '3', name: 'MediPharm Burundi', logo: '', website: 'https://medipharm.bi', description: 'Fournisseur pharmaceutique principal', category: 'pharmaceutical', tier: 'silver', since: '2020', isFeatured: false, isActive: true, order: 3 },
-  { id: '4', name: 'Assurance SONARWA', logo: '', website: 'https://sonarwa.bi', description: 'Partenaire assurance santé', category: 'insurance', tier: 'gold', since: '2019', isFeatured: true, isActive: true, order: 4 },
-  { id: '5', name: 'Université du Burundi', logo: '', website: 'https://ub.edu.bi', description: 'Partenariat académique et stages', category: 'academic', tier: 'bronze', since: '2021', isFeatured: false, isActive: true, order: 5 },
+  { id: '1', name: 'Ministère de la Santé', slug: 'ministere-sante', logo: '', website: 'https://health.gov.bi', descriptionFr: 'Partenariat officiel avec le ministère', category: 'government', tier: 'platinum', status: 'active', partnerSince: '2018-01-01', featured: true, isActive: true },
+  { id: '2', name: 'OMS Burundi', slug: 'oms-burundi', logo: '', website: 'https://who.int', descriptionFr: 'Organisation Mondiale de la Santé', category: 'ngo', tier: 'gold', status: 'active', partnerSince: '2019-01-01', featured: true, isActive: true },
+  { id: '3', name: 'MediPharm Burundi', slug: 'medipharm', logo: '', website: 'https://medipharm.bi', descriptionFr: 'Fournisseur pharmaceutique principal', category: 'pharmaceutical', tier: 'silver', status: 'active', partnerSince: '2020-01-01', featured: false, isActive: true },
+  { id: '4', name: 'Assurance SONARWA', slug: 'sonarwa', logo: '', website: 'https://sonarwa.bi', descriptionFr: 'Partenaire assurance santé', category: 'insurance', tier: 'gold', status: 'active', partnerSince: '2019-01-01', featured: true, isActive: true },
+  { id: '5', name: 'Université du Burundi', slug: 'universite-burundi', logo: '', website: 'https://ub.edu.bi', descriptionFr: 'Partenariat académique et stages', category: 'academic', tier: 'bronze', status: 'active', partnerSince: '2021-01-01', featured: false, isActive: true },
 ];
 
 const mockRequests: PartnershipApplication[] = [
-  { id: '1', organizationName: 'HealthTech Solutions', organizationType: 'corporate', website: 'https://healthtech.bi', country: 'Burundi', address: 'Bujumbura', contactPerson: { name: 'Jean Bizimana', position: 'Directeur', email: 'jean@healthtech.bi', phone: '+257 79 111 222' }, proposedPartnership: 'Partenariat technologique pour numérisation des dossiers médicaux', objectives: 'Modernisation du système de gestion', expectedBenefits: 'Amélioration de l\'efficacité', previousCollaborations: 'Aucune', status: 'pending', submittedAt: '2026-01-28T10:00:00Z' },
-  { id: '2', organizationName: 'Clinique Saint-Louis', organizationType: 'healthcare', website: 'https://stlouis.bi', country: 'Burundi', address: 'Gitega', contactPerson: { name: 'Marie Ndayisaba', position: 'Directrice', email: 'marie@stlouis.bi', phone: '+257 79 333 444' }, proposedPartnership: 'Référencement de patients et collaboration médicale', objectives: 'Améliorer l\'accès aux soins spécialisés', expectedBenefits: 'Meilleure couverture régionale', previousCollaborations: 'Oui, avec d\'autres cliniques', status: 'pending', submittedAt: '2026-01-25T14:00:00Z' },
+  { id: '1', organizationName: 'HealthTech Solutions', organizationType: 'corporate', website: 'https://healthtech.bi', country: 'Burundi', address: 'Bujumbura', contactPerson: 'Jean Bizimana', position: 'Directeur', email: 'jean@healthtech.bi', phone: '+257 79 111 222', proposedPartnership: 'Partenariat technologique pour numérisation des dossiers médicaux', objectives: 'Modernisation du système de gestion', expectedBenefits: 'Amélioration de l\'efficacité', previousCollaborations: 'Aucune', status: 'submitted', submittedAt: '2026-01-28T10:00:00Z' },
+  { id: '2', organizationName: 'Clinique Saint-Louis', organizationType: 'healthcare', website: 'https://stlouis.bi', country: 'Burundi', address: 'Gitega', contactPerson: 'Marie Ndayisaba', position: 'Directrice', email: 'marie@stlouis.bi', phone: '+257 79 333 444', proposedPartnership: 'Référencement de patients et collaboration médicale', objectives: 'Améliorer l\'accès aux soins spécialisés', expectedBenefits: 'Meilleure couverture régionale', previousCollaborations: 'Oui, avec d\'autres cliniques', status: 'submitted', submittedAt: '2026-01-25T14:00:00Z' },
 ];
 
 const categoryLabels: Record<string, string> = {
@@ -25,6 +25,8 @@ const categoryLabels: Record<string, string> = {
   academic: 'Académique',
   healthcare: 'Santé',
   corporate: 'Entreprise',
+  equipment: 'Équipements',
+  other: 'Autre',
 };
 
 const tierLabels: Record<string, { label: string; color: string }> = {
@@ -45,15 +47,16 @@ const PartnersManagementPage = () => {
   const [editingPartner, setEditingPartner] = useState<Partner | null>(null);
   const [partnerForm, setPartnerForm] = useState<Partial<Partner>>({
     name: '',
+    slug: '',
     logo: '',
     website: '',
-    description: '',
+    descriptionFr: '',
     category: 'corporate',
     tier: 'silver',
-    since: new Date().getFullYear().toString(),
-    isFeatured: false,
+    status: 'active',
+    partnerSince: new Date().toISOString().split('T')[0],
+    featured: false,
     isActive: true,
-    order: 1,
   });
 
   // Request modal
@@ -75,8 +78,9 @@ const PartnersManagementPage = () => {
   };
 
   const getStatusBadge = (status: string) => {
-    const config: Record<string, { variant: 'success' | 'warning' | 'danger'; label: string }> = {
-      pending: { variant: 'warning', label: 'En attente' },
+    const config: Record<string, { variant: 'success' | 'warning' | 'danger' | 'info'; label: string }> = {
+      submitted: { variant: 'warning', label: 'Soumis' },
+      under_review: { variant: 'info', label: 'En révision' },
       approved: { variant: 'success', label: 'Approuvé' },
       rejected: { variant: 'danger', label: 'Rejeté' },
     };
@@ -89,15 +93,16 @@ const PartnersManagementPage = () => {
     setEditingPartner(null);
     setPartnerForm({
       name: '',
+      slug: '',
       logo: '',
       website: '',
-      description: '',
+      descriptionFr: '',
       category: 'corporate',
       tier: 'silver',
-      since: new Date().getFullYear().toString(),
-      isFeatured: false,
+      status: 'active',
+      partnerSince: new Date().toISOString().split('T')[0],
+      featured: false,
       isActive: true,
-      order: partners.length + 1,
     });
     setShowPartnerModal(true);
   };
@@ -116,14 +121,18 @@ const PartnersManagementPage = () => {
       return;
     }
 
+    const slug = partnerForm.slug || partnerForm.name?.toLowerCase().replace(/\s+/g, '-') || '';
+
     if (editingPartner) {
       setPartners(prev => prev.map(p =>
-        p.id === editingPartner.id ? { ...p, ...partnerForm } as Partner : p
+        p.id === editingPartner.id ? { ...p, ...partnerForm, slug } as Partner : p
       ));
     } else {
       const newPartner: Partner = {
         ...partnerForm,
         id: Date.now().toString(),
+        slug,
+        status: 'active',
       } as Partner;
       setPartners(prev => [...prev, newPartner]);
     }
@@ -154,9 +163,9 @@ const PartnersManagementPage = () => {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <p className="font-medium text-gray-900 dark:text-white truncate">{row.name}</p>
-              {row.isFeatured && <i className="bi bi-star-fill text-yellow-500 text-xs flex-shrink-0"></i>}
+              {row.featured && <i className="bi bi-star-fill text-yellow-500 text-xs flex-shrink-0"></i>}
             </div>
-            <p className="text-xs text-gray-500">{categoryLabels[row.category]}</p>
+            <p className="text-xs text-gray-500">{categoryLabels[row.category] || row.category}</p>
           </div>
         </div>
       ),
@@ -168,10 +177,10 @@ const PartnersManagementPage = () => {
       render: (_, row) => getTierBadge(row.tier),
     },
     {
-      key: 'since',
+      key: 'partnerSince',
       label: 'Depuis',
       sortable: true,
-      render: (value) => <span className="text-gray-500">{value as string}</span>,
+      render: (value) => <span className="text-gray-500">{new Date(value as string).getFullYear()}</span>,
     },
     {
       key: 'isActive',
@@ -192,7 +201,7 @@ const PartnersManagementPage = () => {
       render: (_, row) => (
         <div>
           <p className="font-medium text-gray-900 dark:text-white">{row.organizationName}</p>
-          <p className="text-xs text-gray-500">{categoryLabels[row.organizationType]}</p>
+          <p className="text-xs text-gray-500">{categoryLabels[row.organizationType] || row.organizationType}</p>
         </div>
       ),
     },
@@ -201,8 +210,8 @@ const PartnersManagementPage = () => {
       label: 'Contact',
       render: (_, row) => (
         <div>
-          <p className="font-medium">{row.contactPerson.name}</p>
-          <p className="text-xs text-gray-500">{row.contactPerson.email}</p>
+          <p className="font-medium">{row.contactPerson}</p>
+          <p className="text-xs text-gray-500">{row.email}</p>
         </div>
       ),
     },
@@ -212,7 +221,7 @@ const PartnersManagementPage = () => {
       sortable: true,
       render: (value) => (
         <span className="text-sm text-gray-500">
-          {new Date(value as string).toLocaleDateString('fr-FR')}
+          {value ? new Date(value as string).toLocaleDateString('fr-FR') : '-'}
         </span>
       ),
     },
@@ -220,25 +229,25 @@ const PartnersManagementPage = () => {
       key: 'status',
       label: 'Statut',
       sortable: true,
-      render: (_, row) => getStatusBadge(row.status),
+      render: (_, row) => getStatusBadge(row.status || 'submitted'),
     },
   ];
 
   const handleApprove = (id: string) => {
     setRequests(prev => prev.map(r => 
-      r.id === id ? { ...r, status: 'approved' as const, reviewedAt: new Date().toISOString() } : r
+      r.id === id ? { ...r, status: 'approved' as const } : r
     ));
     setSelectedRequest(null);
   };
 
   const handleReject = (id: string) => {
     setRequests(prev => prev.map(r => 
-      r.id === id ? { ...r, status: 'rejected' as const, reviewedAt: new Date().toISOString() } : r
+      r.id === id ? { ...r, status: 'rejected' as const } : r
     ));
     setSelectedRequest(null);
   };
 
-  const pendingCount = requests.filter(r => r.status === 'pending').length;
+  const pendingCount = requests.filter(r => r.status === 'submitted' || r.status === 'under_review').length;
 
   return (
     <div className="space-y-6">
@@ -322,17 +331,17 @@ const PartnersManagementPage = () => {
           onRowClick={(row) => setSelectedRequest(row)}
           actions={(row) => (
             <div className="flex items-center gap-1">
-              {row.status === 'pending' && (
+              {(row.status === 'submitted' || row.status === 'under_review') && row.id && (
                 <>
                   <button
-                    onClick={(e) => { e.stopPropagation(); handleApprove(row.id); }}
+                    onClick={(e) => { e.stopPropagation(); handleApprove(row.id!); }}
                     className="p-2 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg transition-colors"
                     title="Approuver"
                   >
                     <i className="bi bi-check-lg text-green-500"></i>
                   </button>
                   <button
-                    onClick={(e) => { e.stopPropagation(); handleReject(row.id); }}
+                    onClick={(e) => { e.stopPropagation(); handleReject(row.id!); }}
                     className="p-2 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
                     title="Rejeter"
                   >
@@ -405,8 +414,8 @@ const PartnersManagementPage = () => {
             </label>
             <textarea
               rows={3}
-              value={partnerForm.description || ''}
-              onChange={(e) => setPartnerForm({ ...partnerForm, description: e.target.value })}
+              value={partnerForm.descriptionFr || ''}
+              onChange={(e) => setPartnerForm({ ...partnerForm, descriptionFr: e.target.value })}
               className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800"
               placeholder="Description du partenariat..."
             />
@@ -434,7 +443,7 @@ const PartnersManagementPage = () => {
               </label>
               <select
                 value={partnerForm.tier || 'silver'}
-                onChange={(e) => setPartnerForm({ ...partnerForm, tier: e.target.value as PartnerTier })}
+                onChange={(e) => setPartnerForm({ ...partnerForm, tier: e.target.value as PartnershipTier })}
                 className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800"
               >
                 {Object.entries(tierLabels).map(([key, { label }]) => (
@@ -451,11 +460,10 @@ const PartnersManagementPage = () => {
                 Partenaire depuis
               </label>
               <input
-                type="text"
-                value={partnerForm.since || ''}
-                onChange={(e) => setPartnerForm({ ...partnerForm, since: e.target.value })}
+                type="date"
+                value={partnerForm.partnerSince || ''}
+                onChange={(e) => setPartnerForm({ ...partnerForm, partnerSince: e.target.value })}
                 className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800"
-                placeholder="2024"
               />
             </div>
             <div>
@@ -477,8 +485,8 @@ const PartnersManagementPage = () => {
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
-                checked={partnerForm.isFeatured || false}
-                onChange={(e) => setPartnerForm({ ...partnerForm, isFeatured: e.target.checked })}
+                checked={partnerForm.featured || false}
+                onChange={(e) => setPartnerForm({ ...partnerForm, featured: e.target.checked })}
                 className="w-4 h-4 rounded text-secondary focus:ring-secondary"
               />
               <span className="text-sm text-gray-700 dark:text-gray-300">Mettre en avant</span>
@@ -503,15 +511,15 @@ const PartnersManagementPage = () => {
         title="Demande de Partenariat"
         size="lg"
         footer={
-          selectedRequest?.status === 'pending' ? (
+          selectedRequest?.status === 'submitted' || selectedRequest?.status === 'under_review' ? (
             <>
               <Button variant="outline" onClick={() => setSelectedRequest(null)}>
                 Fermer
               </Button>
-              <Button variant="danger" onClick={() => handleReject(selectedRequest.id)}>
+              <Button variant="danger" onClick={() => selectedRequest?.id && handleReject(selectedRequest.id)}>
                 Rejeter
               </Button>
-              <Button variant="success" onClick={() => handleApprove(selectedRequest.id)}>
+              <Button variant="success" onClick={() => selectedRequest?.id && handleApprove(selectedRequest.id)}>
                 Approuver
               </Button>
             </>
@@ -531,7 +539,7 @@ const PartnersManagementPage = () => {
                 </h3>
                 <p className="text-gray-500">{categoryLabels[selectedRequest.organizationType]}</p>
               </div>
-              {getStatusBadge(selectedRequest.status)}
+              {getStatusBadge(selectedRequest.status || 'submitted')}
             </div>
 
             <div className="grid md:grid-cols-2 gap-6">
@@ -546,10 +554,10 @@ const PartnersManagementPage = () => {
               <div>
                 <h4 className="font-semibold text-gray-900 dark:text-white mb-3">Personne de Contact</h4>
                 <div className="space-y-2 text-sm">
-                  <p><span className="text-gray-500">Nom:</span> {selectedRequest.contactPerson.name}</p>
-                  <p><span className="text-gray-500">Position:</span> {selectedRequest.contactPerson.position}</p>
-                  <p><span className="text-gray-500">Email:</span> {selectedRequest.contactPerson.email}</p>
-                  <p><span className="text-gray-500">Téléphone:</span> {selectedRequest.contactPerson.phone}</p>
+                  <p><span className="text-gray-500">Nom:</span> {selectedRequest.contactPerson}</p>
+                  <p><span className="text-gray-500">Position:</span> {selectedRequest.position}</p>
+                  <p><span className="text-gray-500">Email:</span> {selectedRequest.email}</p>
+                  <p><span className="text-gray-500">Téléphone:</span> {selectedRequest.phone}</p>
                 </div>
               </div>
             </div>
@@ -575,9 +583,11 @@ const PartnersManagementPage = () => {
               </p>
             </div>
 
-            <div className="text-xs text-gray-400">
-              Soumis le {new Date(selectedRequest.submittedAt).toLocaleDateString('fr-FR', { dateStyle: 'full' })}
-            </div>
+            {selectedRequest.submittedAt && (
+              <div className="text-xs text-gray-400">
+                Soumis le {new Date(selectedRequest.submittedAt).toLocaleDateString('fr-FR', { dateStyle: 'full' })}
+              </div>
+            )}
           </div>
         )}
       </Modal>

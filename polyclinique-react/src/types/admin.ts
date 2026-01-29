@@ -84,7 +84,7 @@ export interface AdminAppointment {
   departmentName: string;
   date: string;
   time: string;
-  status: AppointmentStatus;
+  status: AdminAppointmentStatus;
   type: 'first_visit' | 'follow_up' | 'routine' | 'emergency';
   reason: string;
   notes?: string;
@@ -92,7 +92,7 @@ export interface AdminAppointment {
   updatedAt: string;
 }
 
-export type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+export type AdminAppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
 
 // Content Management
 export interface ContentItem {

@@ -20,13 +20,14 @@ interface ImageUploadProps {
   error?: string;
 }
 
-const aspectRatioConfig = {
-  free: { label: 'Libre', value: undefined },
-  square: { label: '1:1', value: 1 },
-  portrait: { label: '3:4', value: 3 / 4 },
-  landscape: { label: '16:9', value: 16 / 9 },
-  wide: { label: '4:3', value: 4 / 3 },
-};
+// Aspect ratio config - reserved for future cropping feature
+// const aspectRatioConfig = {
+//   free: { label: 'Libre', value: undefined },
+//   square: { label: '1:1', value: 1 },
+//   portrait: { label: '3:4', value: 3 / 4 },
+//   landscape: { label: '16:9', value: 16 / 9 },
+//   wide: { label: '4:3', value: 4 / 3 },
+// };
 
 const ImageUpload = ({
   value,

@@ -20,7 +20,7 @@ interface DataTableProps<T> {
   filters?: React.ReactNode;
 }
 
-function DataTable<T extends Record<string, unknown>>({
+function DataTable<T extends object>({
   data,
   columns,
   keyField,

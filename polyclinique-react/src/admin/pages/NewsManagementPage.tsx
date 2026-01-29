@@ -38,7 +38,8 @@ const NewsManagementPage = () => {
     featured: false,
     image: '',
   });
-  const [imageFile, setImageFile] = useState<File | null>(null);
+  // Image file state for future backend integration
+  const [, setImageFile] = useState<File | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
