@@ -1,0 +1,320 @@
+import { useState, useRef, useCallback, useEffect } from 'react';
+
+/**
+ * RichTextEditor Component
+ * Professional WYSIWYG editor for rich content editing
+ * Uses contentEditable with execCommand for formatting
+ * Backend-ready: outputs clean HTML
+ */
+
+interface RichTextEditorProps {
+  value?: string;
+  onChange?: (html: string) => void;
+  placeholder?: string;
+  minHeight?: string;
+  className?: string;
+  disabled?: boolean;
+  error?: string;
+}
+
+type FormatCommand = 
+  | 'bold' | 'italic' | 'underline' | 'strikeThrough'
+  | 'justifyLeft' | 'justifyCenter' | 'justifyRight'
+  | 'insertUnorderedList' | 'insertOrderedList'
+  | 'formatBlock' | 'createLink' | 'unlink' | 'removeFormat';
+
+const RichTextEditor = ({
+  value = '',
+  onChange,
+  placeholder = 'Commencez à écrire...',
+  minHeight = '300px',
+  className = '',
+  disabled = false,
+  error,
+}: RichTextEditorProps) => {
+  const editorRef = useRef<HTMLDivElement>(null);
+  const [viewMode, setViewMode] = useState<'edit' | 'preview' | 'html'>('edit');
+  const [wordCount, setWordCount] = useState(0);
+  const [charCount, setCharCount] = useState(0);
+  const [showLinkModal, setShowLinkModal] = useState(false);
+  const [linkUrl, setLinkUrl] = useState('');
+  const [linkText, setLinkText] = useState('');
+
+  // Initialize content
+  useEffect(() => {
+    if (editorRef.current && value !== editorRef.current.innerHTML) {
+      editorRef.current.innerHTML = value;
+      updateCounts();
+    }
+  }, [value]);
+
+  const updateCounts = () => {
+    if (editorRef.current) {
+      const text = editorRef.current.innerText || '';
+      setWordCount(text.split(/\s+/).filter(w => w.length > 0).length);
+      setCharCount(text.length);
+    }
+  };
+
+  const handleInput = () => {
+    if (editorRef.current && onChange) {
+      onChange(editorRef.current.innerHTML);
+      updateCounts();
+    }
+  };
+
+  const execCommand = useCallback((command: FormatCommand, value?: string) => {
+    document.execCommand(command, false, value);
+    editorRef.current?.focus();
+    handleInput();
+  }, []);
+
+  const handleFormat = (command: FormatCommand, value?: string) => {
+    if (disabled) return;
+    execCommand(command, value);
+  };
+
+  const handleHeading = (level: string) => {
+    if (disabled) return;
+    execCommand('formatBlock', level);
+  };
+
+  const handleLink = () => {
+    if (disabled) return;
+    const selection = window.getSelection();
+    if (selection && selection.toString()) {
+      setLinkText(selection.toString());
+    }
+    setShowLinkModal(true);
+  };
+
+  const insertLink = () => {
+    if (linkUrl) {
+      if (linkText) {
+        document.execCommand('insertHTML', false, `<a href="${linkUrl}" target="_blank" class="text-secondary hover:underline">${linkText}</a>`);
+      } else {
+        execCommand('createLink', linkUrl);
+      }
+    }
+    setShowLinkModal(false);
+    setLinkUrl('');
+    setLinkText('');
+  };
+
+  const isActive = (command: string): boolean => {
+    try {
+      return document.queryCommandState(command);
+    } catch {
+      return false;
+    }
+  };
+
+  const toolbarButtons = [
+    // Text style
+    { icon: 'bi-type-bold', command: 'bold' as FormatCommand, title: 'Gras (Ctrl+B)' },
+    { icon: 'bi-type-italic', command: 'italic' as FormatCommand, title: 'Italique (Ctrl+I)' },
+    { icon: 'bi-type-underline', command: 'underline' as FormatCommand, title: 'Souligné (Ctrl+U)' },
+    { icon: 'bi-type-strikethrough', command: 'strikeThrough' as FormatCommand, title: 'Barré' },
+    { type: 'separator' },
+    // Alignment
+    { icon: 'bi-text-left', command: 'justifyLeft' as FormatCommand, title: 'Aligner à gauche' },
+    { icon: 'bi-text-center', command: 'justifyCenter' as FormatCommand, title: 'Centrer' },
+    { icon: 'bi-text-right', command: 'justifyRight' as FormatCommand, title: 'Aligner à droite' },
+    { type: 'separator' },
+    // Lists
+    { icon: 'bi-list-ul', command: 'insertUnorderedList' as FormatCommand, title: 'Liste à puces' },
+    { icon: 'bi-list-ol', command: 'insertOrderedList' as FormatCommand, title: 'Liste numérotée' },
+    { type: 'separator' },
+    // Link
+    { icon: 'bi-link-45deg', action: handleLink, title: 'Insérer un lien' },
+    { icon: 'bi-link', command: 'unlink' as FormatCommand, title: 'Supprimer le lien' },
+    { type: 'separator' },
+    // Clear
+    { icon: 'bi-eraser', command: 'removeFormat' as FormatCommand, title: 'Effacer le formatage' },
+  ];
+
+  return (
+    <div className={`border border-gray-300 dark:border-gray-600 rounded-xl overflow-hidden bg-white dark:bg-gray-900 ${className} ${error ? 'border-red-500' : ''}`}>
+      {/* Toolbar */}
+      <div className="border-b border-gray-200 dark:border-gray-700 p-2 bg-gray-50 dark:bg-gray-800 flex flex-wrap items-center gap-1">
+        {/* Headings Dropdown */}
+        <select
+          onChange={(e) => handleHeading(e.target.value)}
+          disabled={disabled}
+          className="px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-secondary/50"
+          defaultValue=""
+        >
+          <option value="" disabled>Format</option>
+          <option value="p">Paragraphe</option>
+          <option value="h1">Titre 1</option>
+          <option value="h2">Titre 2</option>
+          <option value="h3">Titre 3</option>
+          <option value="h4">Titre 4</option>
+          <option value="blockquote">Citation</option>
+        </select>
+
+        <div className="w-px h-6 bg-gray-300 dark:bg-gray-600 mx-1"></div>
+
+        {/* Format Buttons */}
+        {toolbarButtons.map((btn, index) => {
+          if (btn.type === 'separator') {
+            return <div key={index} className="w-px h-6 bg-gray-300 dark:bg-gray-600 mx-1"></div>;
+          }
+          
+          return (
+            <button
+              key={index}
+              type="button"
+              onClick={() => btn.action ? btn.action() : btn.command && handleFormat(btn.command)}
+              disabled={disabled}
+              title={btn.title}
+              className={`p-2 rounded-lg transition-colors ${
+                btn.command && isActive(btn.command)
+                  ? 'bg-secondary text-white'
+                  : 'hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300'
+              } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+            >
+              <i className={`bi ${btn.icon}`}></i>
+            </button>
+          );
+        })}
+
+        {/* View Mode Tabs */}
+        <div className="ml-auto flex items-center gap-1 border-l border-gray-300 dark:border-gray-600 pl-2">
+          <button
+            type="button"
+            onClick={() => setViewMode('edit')}
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+              viewMode === 'edit'
+                ? 'bg-secondary text-white'
+                : 'hover:bg-gray-200 dark:hover:bg-gray-700'
+            }`}
+          >
+            <i className="bi bi-pencil mr-1"></i>
+            Édition
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('preview')}
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+              viewMode === 'preview'
+                ? 'bg-secondary text-white'
+                : 'hover:bg-gray-200 dark:hover:bg-gray-700'
+            }`}
+          >
+            <i className="bi bi-eye mr-1"></i>
+            Aperçu
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('html')}
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+              viewMode === 'html'
+                ? 'bg-secondary text-white'
+                : 'hover:bg-gray-200 dark:hover:bg-gray-700'
+            }`}
+          >
+            <i className="bi bi-code-slash mr-1"></i>
+            HTML
+          </button>
+        </div>
+      </div>
+
+      {/* Editor Content */}
+      {viewMode === 'edit' && (
+        <div
+          ref={editorRef}
+          contentEditable={!disabled}
+          onInput={handleInput}
+          onPaste={handleInput}
+          data-placeholder={placeholder}
+          className={`p-4 focus:outline-none overflow-y-auto prose prose-sm max-w-none dark:prose-invert
+            [&:empty]:before:content-[attr(data-placeholder)] [&:empty]:before:text-gray-400 [&:empty]:before:pointer-events-none
+            ${disabled ? 'bg-gray-50 dark:bg-gray-800/50 cursor-not-allowed' : ''}`}
+          style={{ minHeight }}
+        />
+      )}
+
+      {viewMode === 'preview' && (
+        <div
+          className="p-4 prose prose-sm max-w-none dark:prose-invert overflow-y-auto"
+          style={{ minHeight }}
+          dangerouslySetInnerHTML={{ __html: value }}
+        />
+      )}
+
+      {viewMode === 'html' && (
+        <pre
+          className="p-4 bg-gray-50 dark:bg-gray-800/50 overflow-auto text-xs font-mono text-gray-700 dark:text-gray-300"
+          style={{ minHeight }}
+        >
+          <code>{value}</code>
+        </pre>
+      )}
+
+      {/* Footer with stats */}
+      <div className="border-t border-gray-200 dark:border-gray-700 px-4 py-2 bg-gray-50 dark:bg-gray-800 flex justify-between items-center text-xs text-gray-500">
+        <span>{wordCount} mots • {charCount} caractères</span>
+        <span>Mode: {viewMode === 'edit' ? 'Édition' : viewMode === 'preview' ? 'Aperçu' : 'HTML'}</span>
+      </div>
+
+      {/* Link Modal */}
+      {showLinkModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div className="bg-white dark:bg-gray-900 rounded-xl shadow-xl p-6 w-full max-w-md">
+            <h3 className="text-lg font-semibold mb-4 text-gray-900 dark:text-white">Insérer un lien</h3>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">URL</label>
+                <input
+                  type="url"
+                  value={linkUrl}
+                  onChange={(e) => setLinkUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800"
+                  autoFocus
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Texte (optionnel)</label>
+                <input
+                  type="text"
+                  value={linkText}
+                  onChange={(e) => setLinkText(e.target.value)}
+                  placeholder="Texte du lien"
+                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-6">
+              <button
+                type="button"
+                onClick={() => setShowLinkModal(false)}
+                className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={insertLink}
+                className="px-4 py-2 bg-secondary text-white rounded-lg hover:bg-secondary/90"
+              >
+                Insérer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Error Message */}
+      {error && (
+        <p className="px-4 py-2 text-sm text-red-500 bg-red-50 dark:bg-red-900/20">
+          <i className="bi bi-exclamation-circle mr-1"></i>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+};
+
+export default RichTextEditor;

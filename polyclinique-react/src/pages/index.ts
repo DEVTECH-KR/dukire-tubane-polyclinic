@@ -1,0 +1,17 @@
+export { default as HomePage } from './HomePage';
+export { default as AboutPage } from './AboutPage';
+export { default as DepartmentsPage } from './DepartmentsPage';
+export { default as ServicesPage } from './ServicesPage';
+export { default as DoctorsPage } from './DoctorsPage';
+export { default as ContactPage } from './ContactPage';
+export { default as AppointmentPage } from './AppointmentPage';
+export { default as TestimonialsPage } from './TestimonialsPage';
+export { default as FAQPage } from './FAQPage';
+export { default as GalleryPage } from './GalleryPage';
+export { default as PartnersPage } from './PartnersPage';
+export { default as BecomePartnerPage } from './BecomePartnerPage';
+export { default as NewsPage } from './NewsPage';
+export { default as NewsDetailPage } from './NewsDetailPage';
+export { default as TermsPage } from './TermsPage';
+export { default as PrivacyPage } from './PrivacyPage';
+export { default as NotFoundPage } from './NotFoundPage';

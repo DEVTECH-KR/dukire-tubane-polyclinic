@@ -1,0 +1,218 @@
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { clinicInfo } from '../../data/mockData';
+
+const Footer = () => {
+  const { t } = useTranslation('footer');
+  const { t: tNav } = useTranslation('nav');
+  const { t: tCommon } = useTranslation('common');
+  const currentYear = new Date().getFullYear();
+
+  const quickLinks = [
+    { path: '/', labelKey: 'home' },
+    { path: '/about', labelKey: 'about' },
+    { path: '/services', labelKey: 'services' },
+    { path: '/news', labelKey: 'news' },
+    { path: '/contact', labelKey: 'contact' },
+  ];
+
+  const servicesLinks = [
+    { path: '/departments', labelKey: 'departments' },
+    { path: '/doctors', labelKey: 'doctors' },
+    { path: '/appointment', labelKey: 'appointment' },
+    { path: '/faq', labelKey: 'faq' },
+    { path: '/gallery', labelKey: 'gallery' },
+  ];
+
+  const partnerLinks = [
+    { path: '/partners', labelKey: 'ourPartners' },
+    { path: '/become-partner', labelKey: 'becomePartner' },
+    { path: '/testimonials', labelKey: 'testimonials' },
+    { path: '/terms', labelKey: 'terms' },
+    { path: '/privacy', labelKey: 'privacy' },
+  ];
+
+  return (
+    <footer className="footer">
+      <div className="container mx-auto px-4">
+        {/* Footer Top */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 pb-12 border-b border-white/20">
+          {/* About */}
+          <div>
+            <Link to="/" className="inline-block mb-4">
+              <h3 className="text-2xl font-bold text-white">
+                Dukire<span className="text-secondary-light">Tubane</span>
+              </h3>
+            </Link>
+            <div className="text-gray-300 space-y-2">
+              <p>{clinicInfo.address}</p>
+              <p>{clinicInfo.city}, {clinicInfo.country}</p>
+              <p className="mt-3">
+                <strong className="text-white">{tCommon('phone')}:</strong>{' '}
+                <a href={`tel:${clinicInfo.phone[0]}`} className="hover:text-white">
+                  {clinicInfo.phone[0]}
+                </a>
+              </p>
+              <p>
+                <strong className="text-white">{tCommon('email')}:</strong>{' '}
+                <a href={`mailto:${clinicInfo.email[0]}`} className="hover:text-white">
+                  {clinicInfo.email[0]}
+                </a>
+              </p>
+            </div>
+            {/* Social Links */}
+            <div className="flex gap-3 mt-6">
+              {clinicInfo.socialLinks.facebook && (
+                <a
+                  href={clinicInfo.socialLinks.facebook}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-10 h-10 flex items-center justify-center bg-white/10 rounded-full hover:bg-secondary transition-all"
+                  aria-label="Facebook"
+                >
+                  <i className="bi bi-facebook"></i>
+                </a>
+              )}
+              {clinicInfo.socialLinks.whatsapp && (
+                <a
+                  href={`https://wa.me/${clinicInfo.socialLinks.whatsapp.replace(/\D/g, '')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-10 h-10 flex items-center justify-center bg-white/10 rounded-full hover:bg-secondary transition-all"
+                  aria-label="WhatsApp"
+                >
+                  <i className="bi bi-whatsapp"></i>
+                </a>
+              )}
+              <a
+                href={`tel:${clinicInfo.phone[0]}`}
+                className="w-10 h-10 flex items-center justify-center bg-white/10 rounded-full hover:bg-secondary transition-all"
+                aria-label={tCommon('phone')}
+              >
+                <i className="bi bi-telephone"></i>
+              </a>
+            </div>
+          </div>
+
+          {/* Quick Links */}
+          <div>
+            <h4 className="text-lg font-semibold mb-4 text-white">{t('quickLinks')}</h4>
+            <ul className="space-y-2">
+              {quickLinks.map((link, index) => (
+                <li key={index}>
+                  <Link
+                    to={link.path}
+                    className="text-gray-300 hover:text-white transition-colors flex items-center gap-2"
+                  >
+                    <i className="bi bi-chevron-right text-xs"></i>
+                    {tNav(link.labelKey)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Services */}
+          <div>
+            <h4 className="text-lg font-semibold mb-4 text-white">{t('ourServices')}</h4>
+            <ul className="space-y-2">
+              {servicesLinks.map((link, index) => (
+                <li key={index}>
+                  <Link
+                    to={link.path}
+                    className="text-gray-300 hover:text-white transition-colors flex items-center gap-2"
+                  >
+                    <i className="bi bi-chevron-right text-xs"></i>
+                    {tNav(link.labelKey)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Partners & More */}
+          <div>
+            <h4 className="text-lg font-semibold mb-4 text-white">{t('partnersMore')}</h4>
+            <ul className="space-y-2">
+              {partnerLinks.map((link, index) => (
+                <li key={index}>
+                  <Link
+                    to={link.path}
+                    className="text-gray-300 hover:text-white transition-colors flex items-center gap-2"
+                  >
+                    <i className="bi bi-chevron-right text-xs"></i>
+                    {tNav(link.labelKey)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Working Hours & Newsletter */}
+          <div>
+            <h4 className="text-lg font-semibold mb-4 text-white">{t('workingHours')}</h4>
+            <ul className="space-y-2 text-gray-300 text-sm">
+              <li className="flex justify-between">
+                <span>{t('hours.weekdays')}:</span>
+                <span>{clinicInfo.workingHours.weekdays}</span>
+              </li>
+              <li className="flex justify-between">
+                <span>{t('hours.saturday')}:</span>
+                <span>{clinicInfo.workingHours.saturday}</span>
+              </li>
+              <li className="flex justify-between">
+                <span>{t('hours.sunday')}:</span>
+                <span>{clinicInfo.workingHours.sunday}</span>
+              </li>
+            </ul>
+            <div className="mt-4 p-3 bg-white/10 rounded-lg">
+              <p className="text-sm">
+                <i className="bi bi-telephone-fill mr-2 text-secondary-light"></i>
+                <strong>{t('emergency')}:</strong> {clinicInfo.emergencyPhone}
+              </p>
+            </div>
+            
+            {/* Newsletter Mini Form */}
+            <div className="mt-6">
+              <h5 className="text-sm font-semibold mb-2 text-white">Newsletter</h5>
+              <form 
+                onSubmit={(e) => { 
+                  e.preventDefault(); 
+                  // TODO: Connect to API
+                  alert('Merci pour votre inscription!');
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="email"
+                  placeholder="Votre email"
+                  className="flex-1 px-3 py-2 text-sm rounded-lg bg-white/10 border border-white/20 text-white placeholder-gray-400 focus:outline-none focus:border-secondary"
+                  required
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-2 bg-secondary rounded-lg text-white text-sm hover:bg-secondary-dark transition-colors"
+                >
+                  <i className="bi bi-send"></i>
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer Bottom */}
+        <div className="py-6 text-center text-gray-400">
+          <p>
+            © {currentYear}{' '}
+            <strong className="text-white">{tCommon('clinicName')}</strong>. {t('copyright')}
+          </p>
+          <p className="mt-2 text-sm">
+            Carama, Gahahe — Burundi
+          </p>
+        </div>
+      </div>
+    </footer>
+  );
+};
+
+export default Footer;

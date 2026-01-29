@@ -1,0 +1,10 @@
+export { default as HeroSection } from './HeroSection';
+export { default as AboutSection } from './AboutSection';
+export { default as DepartmentsSection } from './DepartmentsSection';
+export { default as ServicesSection } from './ServicesSection';
+export { default as DoctorsSection } from './DoctorsSection';
+export { default as TestimonialsSection } from './TestimonialsSection';
+export { default as PartnersSection } from './PartnersSection';
+export { default as NewsSection } from './NewsSection';
+export { default as CTASection } from './CTASection';
+export { default as NewsletterSection } from './NewsletterSection';
