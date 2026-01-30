@@ -38,7 +38,8 @@ const NewsletterSection = () => {
       // TODO: Replace with actual API call
       // await api.post('/newsletter/subscribe', { email, name });
       
-      console.log('Newsletter subscription:', { email, name });
+      // Newsletter subscription logged for development
+      // In production, this will be handled by the API
       
       setStatus('success');
       setEmail('');

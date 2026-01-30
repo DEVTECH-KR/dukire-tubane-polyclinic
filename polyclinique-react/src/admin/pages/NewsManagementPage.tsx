@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useToast, useConfirm } from '../../components/common';
 import { DataTable, Badge, Button, Modal, ImageUpload, RichTextEditor } from '../components/ui';
 import { TableColumn, ContentItem } from '../../types/admin';
 
@@ -80,9 +81,11 @@ const NewsManagementPage = () => {
     setShowModal(true);
   };
 
+  const toast = useToast();
+
   const handleSave = (status: 'draft' | 'published') => {
     if (!formData.title.trim()) {
-      alert('Veuillez entrer un titre');
+      toast.warning('Veuillez entrer un titre');
       return;
     }
 
@@ -100,6 +103,7 @@ const NewsManagementPage = () => {
             } 
           : n
       ));
+      toast.success(status === 'published' ? 'Article publié avec succès' : 'Brouillon enregistré');
     } else {
       const newItem: NewsItem = {
         id: Date.now().toString(),
@@ -111,6 +115,7 @@ const NewsManagementPage = () => {
         publishedAt: status === 'published' ? now : undefined,
       };
       setNews(prev => [newItem, ...prev]);
+      toast.success(status === 'published' ? 'Article créé et publié' : 'Brouillon créé');
     }
     
     setShowModal(false);
@@ -201,9 +206,19 @@ const NewsManagementPage = () => {
     ? news 
     : news.filter(n => n.status === statusFilter);
 
+  const { confirm, ConfirmDialogComponent } = useConfirm();
+
   const handleDelete = async (id: string) => {
-    if (confirm('Êtes-vous sûr de vouloir supprimer cet article?')) {
+    const confirmed = await confirm({
+      title: 'Supprimer l\'article',
+      message: 'Êtes-vous sûr de vouloir supprimer cet article? Cette action est irréversible.',
+      confirmLabel: 'Supprimer',
+      variant: 'danger',
+    });
+    
+    if (confirmed) {
       setNews(prev => prev.filter(n => n.id !== id));
+      toast.success('Article supprimé avec succès');
     }
   };
 
@@ -422,6 +437,9 @@ const NewsManagementPage = () => {
           </div>
         </div>
       </Modal>
+
+      {/* Confirm Dialog */}
+      {ConfirmDialogComponent}
     </div>
   );
 };

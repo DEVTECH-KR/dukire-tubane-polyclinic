@@ -4,6 +4,10 @@ import { AdminLayout } from '../components/layout';
 import {
   DashboardPage,
   LoginPage,
+  ForgotPasswordPage,
+  ResetPasswordPage,
+  TwoFactorSetupPage,
+  TwoFactorVerifyPage,
   ProfilePage,
   NotificationsPage,
   UsersManagementPage,
@@ -22,14 +26,20 @@ import {
   SettingsPage,
 } from '../pages';
 
-// Protected Route Component
+/**
+ * Protected Route Component
+ * Ensures user is authenticated before accessing protected content
+ */
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, isLoading } = useAdmin();
 
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-100 dark:bg-gray-900">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-secondary"></div>
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-secondary mx-auto mb-4"></div>
+          <p className="text-gray-500 text-sm">Chargement...</p>
+        </div>
       </div>
     );
   }
@@ -42,14 +52,63 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 };
 
 /**
+ * Guest Route Component  
+ * Redirects authenticated users away from auth pages
+ */
+const GuestRoute = ({ children }: { children: React.ReactNode }) => {
+  const { isAuthenticated, isLoading } = useAdmin();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-100 dark:bg-gray-900">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-secondary"></div>
+      </div>
+    );
+  }
+
+  if (isAuthenticated) {
+    return <Navigate to="/admin" replace />;
+  }
+
+  return <>{children}</>;
+};
+
+/**
  * Admin Routes
+ * Defines all routes for the admin panel
  */
 const AdminRoutes = () => {
   return (
     <AdminProvider>
       <Routes>
-        {/* Login Route - Public */}
-        <Route path="/login" element={<LoginPage />} />
+        {/* Public Auth Routes - Guest only */}
+        <Route 
+          path="/login" 
+          element={
+            <GuestRoute>
+              <LoginPage />
+            </GuestRoute>
+          } 
+        />
+        <Route 
+          path="/forgot-password" 
+          element={
+            <GuestRoute>
+              <ForgotPasswordPage />
+            </GuestRoute>
+          } 
+        />
+        <Route 
+          path="/reset-password" 
+          element={
+            <GuestRoute>
+              <ResetPasswordPage />
+            </GuestRoute>
+          } 
+        />
+        
+        {/* 2FA Verification - Special route (requires pending auth) */}
+        <Route path="/2fa-verify" element={<TwoFactorVerifyPage />} />
 
         {/* Protected Routes */}
         <Route
@@ -62,8 +121,9 @@ const AdminRoutes = () => {
           {/* Dashboard */}
           <Route index element={<DashboardPage />} />
 
-          {/* Profile */}
+          {/* Profile & Account */}
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="2fa-setup" element={<TwoFactorSetupPage />} />
 
           {/* Notifications */}
           <Route path="notifications" element={<NotificationsPage />} />

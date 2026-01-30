@@ -1,8 +1,12 @@
 // Admin Pages - Full CRUD aligned with front-office data structures
 
-// Core
+// Core & Authentication
 export { default as DashboardPage } from './DashboardPage';
 export { default as LoginPage } from './LoginPage';
+export { default as ForgotPasswordPage } from './ForgotPasswordPage';
+export { default as ResetPasswordPage } from './ResetPasswordPage';
+export { default as TwoFactorSetupPage } from './TwoFactorSetupPage';
+export { default as TwoFactorVerifyPage } from './TwoFactorVerifyPage';
 export { default as ProfilePage } from './ProfilePage';
 export { default as NotificationsPage } from './NotificationsPage';
 

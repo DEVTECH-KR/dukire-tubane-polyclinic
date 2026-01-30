@@ -1,10 +1,13 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { sanitizeHtml, sanitizeUrl } from '../../../utils/sanitize';
+import { validateUrl } from '../../../utils/validation';
 
 /**
  * RichTextEditor Component
  * Professional WYSIWYG editor for rich content editing
  * Uses contentEditable with execCommand for formatting
- * Backend-ready: outputs clean HTML
+ * XSS-safe: All HTML content is sanitized using DOMPurify
+ * Backend-ready: outputs clean, sanitized HTML
  */
 
 interface RichTextEditorProps {
@@ -39,12 +42,16 @@ const RichTextEditor = ({
   const [showLinkModal, setShowLinkModal] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const [linkText, setLinkText] = useState('');
+  const [linkError, setLinkError] = useState('');
 
-  // Initialize content
+  // Initialize content with sanitized HTML
   useEffect(() => {
-    if (editorRef.current && value !== editorRef.current.innerHTML) {
-      editorRef.current.innerHTML = value;
-      updateCounts();
+    if (editorRef.current) {
+      const sanitizedValue = sanitizeHtml(value);
+      if (sanitizedValue !== editorRef.current.innerHTML) {
+        editorRef.current.innerHTML = sanitizedValue;
+        updateCounts();
+      }
     }
   }, [value]);
 
@@ -58,20 +65,23 @@ const RichTextEditor = ({
 
   const handleInput = () => {
     if (editorRef.current && onChange) {
-      onChange(editorRef.current.innerHTML);
+      // Sanitize output before sending to parent
+      const sanitizedContent = sanitizeHtml(editorRef.current.innerHTML);
+      onChange(sanitizedContent);
       updateCounts();
     }
   };
 
-  const execCommand = useCallback((command: FormatCommand, value?: string) => {
-    document.execCommand(command, false, value);
+  const execCommand = useCallback((command: FormatCommand, commandValue?: string) => {
+    document.execCommand(command, false, commandValue);
     editorRef.current?.focus();
     handleInput();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleFormat = (command: FormatCommand, value?: string) => {
+  const handleFormat = (command: FormatCommand, commandValue?: string) => {
     if (disabled) return;
-    execCommand(command, value);
+    execCommand(command, commandValue);
   };
 
   const handleHeading = (level: string) => {
@@ -85,20 +95,40 @@ const RichTextEditor = ({
     if (selection && selection.toString()) {
       setLinkText(selection.toString());
     }
+    setLinkError('');
     setShowLinkModal(true);
   };
 
   const insertLink = () => {
-    if (linkUrl) {
-      if (linkText) {
-        document.execCommand('insertHTML', false, `<a href="${linkUrl}" target="_blank" class="text-secondary hover:underline">${linkText}</a>`);
-      } else {
-        execCommand('createLink', linkUrl);
-      }
+    // Validate URL
+    const validation = validateUrl(linkUrl, true);
+    if (!validation.isValid) {
+      setLinkError(validation.message || 'URL invalide');
+      return;
     }
+
+    // Sanitize URL to prevent XSS
+    const safeUrl = sanitizeUrl(linkUrl);
+    if (!safeUrl) {
+      setLinkError('URL non autorisée pour des raisons de sécurité');
+      return;
+    }
+
+    if (linkText) {
+      // Sanitize link text to prevent XSS
+      const safeText = linkText.replace(/[<>]/g, '');
+      document.execCommand('insertHTML', false, 
+        `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-secondary hover:underline">${safeText}</a>`
+      );
+    } else {
+      execCommand('createLink', safeUrl);
+    }
+    
+    handleInput();
     setShowLinkModal(false);
     setLinkUrl('');
     setLinkText('');
+    setLinkError('');
   };
 
   const isActive = (command: string): boolean => {
@@ -143,6 +173,7 @@ const RichTextEditor = ({
           disabled={disabled}
           className="px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-secondary/50"
           defaultValue=""
+          aria-label="Format de texte"
         >
           <option value="" disabled>Format</option>
           <option value="p">Paragraphe</option>
@@ -153,12 +184,12 @@ const RichTextEditor = ({
           <option value="blockquote">Citation</option>
         </select>
 
-        <div className="w-px h-6 bg-gray-300 dark:bg-gray-600 mx-1"></div>
+        <div className="w-px h-6 bg-gray-300 dark:bg-gray-600 mx-1" aria-hidden="true"></div>
 
         {/* Format Buttons */}
         {toolbarButtons.map((btn, index) => {
           if (btn.type === 'separator') {
-            return <div key={index} className="w-px h-6 bg-gray-300 dark:bg-gray-600 mx-1"></div>;
+            return <div key={index} className="w-px h-6 bg-gray-300 dark:bg-gray-600 mx-1" aria-hidden="true"></div>;
           }
           
           return (
@@ -168,89 +199,107 @@ const RichTextEditor = ({
               onClick={() => btn.action ? btn.action() : btn.command && handleFormat(btn.command)}
               disabled={disabled}
               title={btn.title}
+              aria-label={btn.title}
+              aria-pressed={btn.command ? isActive(btn.command) : undefined}
               className={`p-2 rounded-lg transition-colors ${
                 btn.command && isActive(btn.command)
                   ? 'bg-secondary text-white'
                   : 'hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300'
               } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
-              <i className={`bi ${btn.icon}`}></i>
+              <i className={`bi ${btn.icon}`} aria-hidden="true"></i>
             </button>
           );
         })}
 
         {/* View Mode Tabs */}
-        <div className="ml-auto flex items-center gap-1 border-l border-gray-300 dark:border-gray-600 pl-2">
+        <div className="ml-auto flex items-center gap-1 border-l border-gray-300 dark:border-gray-600 pl-2" role="tablist">
           <button
             type="button"
             onClick={() => setViewMode('edit')}
+            role="tab"
+            aria-selected={viewMode === 'edit'}
+            aria-controls="editor-content"
             className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
               viewMode === 'edit'
                 ? 'bg-secondary text-white'
                 : 'hover:bg-gray-200 dark:hover:bg-gray-700'
             }`}
           >
-            <i className="bi bi-pencil mr-1"></i>
+            <i className="bi bi-pencil mr-1" aria-hidden="true"></i>
             Édition
           </button>
           <button
             type="button"
             onClick={() => setViewMode('preview')}
+            role="tab"
+            aria-selected={viewMode === 'preview'}
+            aria-controls="editor-content"
             className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
               viewMode === 'preview'
                 ? 'bg-secondary text-white'
                 : 'hover:bg-gray-200 dark:hover:bg-gray-700'
             }`}
           >
-            <i className="bi bi-eye mr-1"></i>
+            <i className="bi bi-eye mr-1" aria-hidden="true"></i>
             Aperçu
           </button>
           <button
             type="button"
             onClick={() => setViewMode('html')}
+            role="tab"
+            aria-selected={viewMode === 'html'}
+            aria-controls="editor-content"
             className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
               viewMode === 'html'
                 ? 'bg-secondary text-white'
                 : 'hover:bg-gray-200 dark:hover:bg-gray-700'
             }`}
           >
-            <i className="bi bi-code-slash mr-1"></i>
+            <i className="bi bi-code-slash mr-1" aria-hidden="true"></i>
             HTML
           </button>
         </div>
       </div>
 
       {/* Editor Content */}
-      {viewMode === 'edit' && (
-        <div
-          ref={editorRef}
-          contentEditable={!disabled}
-          onInput={handleInput}
-          onPaste={handleInput}
-          data-placeholder={placeholder}
-          className={`p-4 focus:outline-none overflow-y-auto prose prose-sm max-w-none dark:prose-invert
-            [&:empty]:before:content-[attr(data-placeholder)] [&:empty]:before:text-gray-400 [&:empty]:before:pointer-events-none
-            ${disabled ? 'bg-gray-50 dark:bg-gray-800/50 cursor-not-allowed' : ''}`}
-          style={{ minHeight }}
-        />
-      )}
+      <div id="editor-content" role="tabpanel">
+        {viewMode === 'edit' && (
+          <div
+            ref={editorRef}
+            contentEditable={!disabled}
+            onInput={handleInput}
+            onPaste={handleInput}
+            data-placeholder={placeholder}
+            role="textbox"
+            aria-multiline="true"
+            aria-label="Éditeur de contenu"
+            aria-placeholder={placeholder}
+            className={`p-4 focus:outline-none overflow-y-auto prose prose-sm max-w-none dark:prose-invert
+              [&:empty]:before:content-[attr(data-placeholder)] [&:empty]:before:text-gray-400 [&:empty]:before:pointer-events-none
+              ${disabled ? 'bg-gray-50 dark:bg-gray-800/50 cursor-not-allowed' : ''}`}
+            style={{ minHeight }}
+          />
+        )}
 
-      {viewMode === 'preview' && (
-        <div
-          className="p-4 prose prose-sm max-w-none dark:prose-invert overflow-y-auto"
-          style={{ minHeight }}
-          dangerouslySetInnerHTML={{ __html: value }}
-        />
-      )}
+        {viewMode === 'preview' && (
+          <div
+            className="p-4 prose prose-sm max-w-none dark:prose-invert overflow-y-auto"
+            style={{ minHeight }}
+            // Safe to use dangerouslySetInnerHTML because content is sanitized
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(value) }}
+          />
+        )}
 
-      {viewMode === 'html' && (
-        <pre
-          className="p-4 bg-gray-50 dark:bg-gray-800/50 overflow-auto text-xs font-mono text-gray-700 dark:text-gray-300"
-          style={{ minHeight }}
-        >
-          <code>{value}</code>
-        </pre>
-      )}
+        {viewMode === 'html' && (
+          <pre
+            className="p-4 bg-gray-50 dark:bg-gray-800/50 overflow-auto text-xs font-mono text-gray-700 dark:text-gray-300"
+            style={{ minHeight }}
+          >
+            <code>{value}</code>
+          </pre>
+        )}
+      </div>
 
       {/* Footer with stats */}
       <div className="border-t border-gray-200 dark:border-gray-700 px-4 py-2 bg-gray-50 dark:bg-gray-800 flex justify-between items-center text-xs text-gray-500">
@@ -260,36 +309,68 @@ const RichTextEditor = ({
 
       {/* Link Modal */}
       {showLinkModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+        <div 
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="link-modal-title"
+        >
           <div className="bg-white dark:bg-gray-900 rounded-xl shadow-xl p-6 w-full max-w-md">
-            <h3 className="text-lg font-semibold mb-4 text-gray-900 dark:text-white">Insérer un lien</h3>
+            <h3 id="link-modal-title" className="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
+              Insérer un lien
+            </h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">URL</label>
+                <label htmlFor="link-url" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  URL *
+                </label>
                 <input
+                  id="link-url"
                   type="url"
                   value={linkUrl}
-                  onChange={(e) => setLinkUrl(e.target.value)}
+                  onChange={(e) => {
+                    setLinkUrl(e.target.value);
+                    setLinkError('');
+                  }}
                   placeholder="https://..."
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800"
+                  className={`w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-800 ${
+                    linkError ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
+                  }`}
                   autoFocus
+                  aria-invalid={!!linkError}
+                  aria-describedby={linkError ? 'link-error' : undefined}
                 />
+                {linkError && (
+                  <p id="link-error" className="mt-1 text-sm text-red-500">
+                    <i className="bi bi-exclamation-circle mr-1" aria-hidden="true"></i>
+                    {linkError}
+                  </p>
+                )}
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Texte (optionnel)</label>
+                <label htmlFor="link-text" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Texte (optionnel)
+                </label>
                 <input
+                  id="link-text"
                   type="text"
                   value={linkText}
                   onChange={(e) => setLinkText(e.target.value)}
                   placeholder="Texte du lien"
                   className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800"
+                  maxLength={200}
                 />
               </div>
             </div>
             <div className="flex justify-end gap-2 mt-6">
               <button
                 type="button"
-                onClick={() => setShowLinkModal(false)}
+                onClick={() => {
+                  setShowLinkModal(false);
+                  setLinkUrl('');
+                  setLinkText('');
+                  setLinkError('');
+                }}
                 className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg"
               >
                 Annuler
@@ -308,8 +389,8 @@ const RichTextEditor = ({
 
       {/* Error Message */}
       {error && (
-        <p className="px-4 py-2 text-sm text-red-500 bg-red-50 dark:bg-red-900/20">
-          <i className="bi bi-exclamation-circle mr-1"></i>
+        <p className="px-4 py-2 text-sm text-red-500 bg-red-50 dark:bg-red-900/20" role="alert">
+          <i className="bi bi-exclamation-circle mr-1" aria-hidden="true"></i>
           {error}
         </p>
       )}

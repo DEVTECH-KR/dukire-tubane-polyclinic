@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { DataTable, Badge, Button, Modal, ImageUpload } from '../components/ui';
 import { TableColumn } from '../../types/admin';
 import { Staff, Education } from '../../types';
+import { useToast, useConfirm } from '../../components/common';
 
 /**
  * Doctors/Staff Management Page
@@ -255,9 +256,20 @@ const DoctorsManagementPage = () => {
     setShowModal(false);
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm('Êtes-vous sûr de vouloir supprimer ce médecin?')) {
+  const toast = useToast();
+  const { confirm, ConfirmDialogComponent } = useConfirm();
+
+  const handleDelete = async (id: string) => {
+    const confirmed = await confirm({
+      title: 'Supprimer le médecin',
+      message: 'Êtes-vous sûr de vouloir supprimer ce profil? Cette action est irréversible.',
+      confirmLabel: 'Supprimer',
+      variant: 'danger',
+    });
+    
+    if (confirmed) {
       setDoctors(prev => prev.filter(d => d.id !== id));
+      toast.success('Profil supprimé avec succès');
     }
   };
 
@@ -601,6 +613,9 @@ const DoctorsManagementPage = () => {
           </div>
         </div>
       </Modal>
+
+      {/* Confirm Dialog */}
+      {ConfirmDialogComponent}
     </div>
   );
 };

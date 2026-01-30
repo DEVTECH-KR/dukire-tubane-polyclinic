@@ -10,18 +10,20 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@types/dompurify": "^3.0.5",
+    "aos": "^2.3.4",
+    "axios": "^1.7.7",
+    "bootstrap-icons": "^1.11.3",
+    "dompurify": "^3.3.1",
+    "glightbox": "^3.3.0",
+    "i18next": "^23.16.4",
+    "i18next-browser-languagedetector": "^8.0.0",
+    "i18next-http-backend": "^3.0.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.0",
-    "axios": "^1.7.7",
-    "aos": "^2.3.4",
-    "swiper": "^11.1.14",
-    "glightbox": "^3.3.0",
-    "bootstrap-icons": "^1.11.3",
-    "i18next": "^23.16.4",
     "react-i18next": "^15.1.0",
-    "i18next-browser-languagedetector": "^8.0.0",
-    "i18next-http-backend": "^3.0.1"
+    "react-router-dom": "^6.28.0",
+    "swiper": "^11.1.14"
   },
   "devDependencies": {
     "@eslint/js": "^9.13.0",

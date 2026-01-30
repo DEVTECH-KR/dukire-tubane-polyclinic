@@ -1,12 +1,25 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { clinicInfo } from '../../data/mockData';
+import { useToast } from '../common';
 
 const Footer = () => {
   const { t } = useTranslation('footer');
   const { t: tNav } = useTranslation('nav');
   const { t: tCommon } = useTranslation('common');
+  const toast = useToast();
   const currentYear = new Date().getFullYear();
+  const [footerEmail, setFooterEmail] = useState('');
+
+  const handleFooterNewsletter = (e: React.FormEvent) => {
+    e.preventDefault();
+    // TODO: Connect to API
+    toast.success('Merci pour votre inscription à notre newsletter!', {
+      title: 'Newsletter',
+    });
+    setFooterEmail('');
+  };
 
   const quickLinks = [
     { path: '/', labelKey: 'home' },
@@ -175,16 +188,11 @@ const Footer = () => {
             {/* Newsletter Mini Form */}
             <div className="mt-6">
               <h5 className="text-sm font-semibold mb-2 text-white">Newsletter</h5>
-              <form 
-                onSubmit={(e) => { 
-                  e.preventDefault(); 
-                  // TODO: Connect to API
-                  alert('Merci pour votre inscription!');
-                }}
-                className="flex gap-2"
-              >
+              <form onSubmit={handleFooterNewsletter} className="flex gap-2">
                 <input
                   type="email"
+                  value={footerEmail}
+                  onChange={(e) => setFooterEmail(e.target.value)}
                   placeholder="Votre email"
                   className="flex-1 px-3 py-2 text-sm rounded-lg bg-white/10 border border-white/20 text-white placeholder-gray-400 focus:outline-none focus:border-secondary"
                   required
@@ -192,8 +200,9 @@ const Footer = () => {
                 <button
                   type="submit"
                   className="px-3 py-2 bg-secondary rounded-lg text-white text-sm hover:bg-secondary-dark transition-colors"
+                  aria-label="S'inscrire à la newsletter"
                 >
-                  <i className="bi bi-send"></i>
+                  <i className="bi bi-send" aria-hidden="true"></i>
                 </button>
               </form>
             </div>

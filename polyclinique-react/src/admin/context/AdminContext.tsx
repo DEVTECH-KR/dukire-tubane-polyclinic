@@ -1,5 +1,21 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { AdminUser, AdminNotification, Permission } from '../../types/admin';
+
+/**
+ * AdminContext
+ * Centralized state management for the admin panel
+ * 
+ * SECURITY NOTE: This implementation uses mock authentication for development.
+ * For production, replace the login function with actual API calls and:
+ * - Use httpOnly cookies for token storage (preferred) or secure token storage
+ * - Implement proper JWT validation
+ * - Add CSRF protection
+ * - Enable 2FA verification
+ */
+
+// Token key constant - use same key everywhere
+const TOKEN_KEY = 'adminToken';
+const SESSION_TIMEOUT = 30 * 60 * 1000; // 30 minutes
 
 interface AdminContextType {
   // User & Auth
@@ -33,7 +49,10 @@ interface AdminContextType {
 
 const AdminContext = createContext<AdminContextType | undefined>(undefined);
 
-// Mock admin user for development
+/**
+ * DEVELOPMENT ONLY: Mock admin user
+ * TODO: Remove for production - users should come from API
+ */
 const mockAdminUser: AdminUser = {
   id: 'admin-001',
   email: 'admin@dukiretubane.bi',
@@ -105,14 +124,71 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [notifications, setNotifications] = useState<AdminNotification[]>(mockNotifications);
+  const [lastActivity, setLastActivity] = useState<number>(Date.now());
 
-  // Check authentication on mount
+  /**
+   * Logout function - clears user state and token
+   */
+  const logout = useCallback(() => {
+    setUser(null);
+    localStorage.removeItem(TOKEN_KEY);
+    // TODO: Call API to invalidate token server-side
+    // await authService.logout();
+  }, []);
+
+  /**
+   * Update last activity timestamp
+   */
+  const updateActivity = useCallback(() => {
+    setLastActivity(Date.now());
+  }, []);
+
+  /**
+   * Check session timeout
+   */
+  useEffect(() => {
+    if (!user) return;
+
+    const checkSession = () => {
+      const now = Date.now();
+      if (now - lastActivity > SESSION_TIMEOUT) {
+        // Session expired
+        logout();
+      }
+    };
+
+    // Check every minute
+    const interval = setInterval(checkSession, 60000);
+
+    // Update activity on user interaction
+    const events = ['mousedown', 'keydown', 'scroll', 'touchstart'];
+    events.forEach(event => {
+      document.addEventListener(event, updateActivity, { passive: true });
+    });
+
+    return () => {
+      clearInterval(interval);
+      events.forEach(event => {
+        document.removeEventListener(event, updateActivity);
+      });
+    };
+  }, [user, lastActivity, logout, updateActivity]);
+
+  /**
+   * Check authentication on mount
+   */
   useEffect(() => {
     const checkAuth = async () => {
-      const token = localStorage.getItem('adminToken');
+      const token = localStorage.getItem(TOKEN_KEY);
       
-      // For development, auto-login with mock user
-      if (token || import.meta.env.DEV) {
+      if (token) {
+        // TODO: Replace with actual token validation API call
+        // const response = await authService.validateToken(token);
+        // if (response.valid) {
+        //   setUser(response.user);
+        // }
+        
+        // DEVELOPMENT: Auto-login with mock user when token exists
         setUser(mockAdminUser);
       }
       
@@ -122,7 +198,9 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     checkAuth();
   }, []);
 
-  // Auto dark mode based on system preference
+  /**
+   * Auto dark mode based on system preference
+   */
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     
@@ -134,42 +212,66 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       }
     };
 
-    // Set initial value
     handleChange(mediaQuery);
-
-    // Listen for changes
     mediaQuery.addEventListener('change', handleChange);
     
     return () => mediaQuery.removeEventListener('change', handleChange);
   }, []);
 
+  /**
+   * Login function
+   * TODO: Replace with actual API call for production
+   */
   const login = async (email: string, password: string): Promise<boolean> => {
     setIsLoading(true);
     try {
+      // Simulate API call delay
       await new Promise(resolve => setTimeout(resolve, 1000));
       
-      if (email === 'admin@dukiretubane.bi' && password === 'admin123') {
+      // TODO: Replace with actual API authentication
+      // const response = await authService.login(email, password);
+      // if (response.success) {
+      //   if (response.requiresTwoFactor) {
+      //     // Return special state for 2FA
+      //     return { success: true, requiresTwoFactor: true, pendingToken: response.pendingToken };
+      //   }
+      //   setUser(response.user);
+      //   localStorage.setItem(TOKEN_KEY, response.token);
+      //   return { success: true };
+      // }
+      
+      // DEVELOPMENT ONLY: Mock authentication
+      // In production, NEVER hardcode credentials
+      if (import.meta.env.DEV && email === 'admin@dukiretubane.bi' && password === 'admin123') {
         setUser(mockAdminUser);
-        localStorage.setItem('adminToken', 'mock-jwt-token');
+        localStorage.setItem(TOKEN_KEY, 'mock-jwt-token-' + Date.now());
+        setLastActivity(Date.now());
         return true;
       }
+      
+      return false;
+    } catch (error) {
+      console.error('Login error:', error);
       return false;
     } finally {
       setIsLoading(false);
     }
   };
 
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem('adminToken');
-  };
-
+  /**
+   * Update user profile
+   */
   const updateProfile = (data: Partial<AdminUser>) => {
     if (user) {
       setUser({ ...user, ...data, updatedAt: new Date().toISOString() });
+      // TODO: Call API to persist changes
+      // await userService.updateProfile(data);
     }
   };
 
+  /**
+   * Permission checking functions
+   */
   const hasPermission = (permission: Permission): boolean => {
     if (!user) return false;
     if (user.role === 'super_admin') return true;
@@ -184,14 +286,19 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     return permissions.every(p => hasPermission(p));
   };
 
+  /**
+   * Notification functions
+   */
   const markAsRead = (id: string) => {
     setNotifications(prev =>
       prev.map(n => (n.id === id ? { ...n, read: true } : n))
     );
+    // TODO: Call API to persist
   };
 
   const markAllAsRead = () => {
     setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+    // TODO: Call API to persist
   };
 
   const addNotification = (notification: Omit<AdminNotification, 'id' | 'createdAt' | 'read'>) => {
@@ -206,10 +313,12 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
   const deleteNotification = (id: string) => {
     setNotifications(prev => prev.filter(n => n.id !== id));
+    // TODO: Call API to persist
   };
 
   const deleteAllNotifications = () => {
     setNotifications([]);
+    // TODO: Call API to persist
   };
 
   const unreadCount = notifications.filter(n => !n.read).length;

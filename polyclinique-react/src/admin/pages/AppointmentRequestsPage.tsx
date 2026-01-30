@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { DataTable, Badge, Button, Modal } from '../components/ui';
 import { TableColumn } from '../../types/admin';
+import { useToast } from '../../components/common';
 
 /**
  * Appointment Request - simplified for lead generation
@@ -130,6 +131,8 @@ const AppointmentRequestsPage = () => {
     setShowModal(true);
   };
 
+  const toast = useToast();
+
   const handleValidate = () => {
     if (!selectedRequest) return;
     setRequests(prev =>
@@ -138,13 +141,14 @@ const AppointmentRequestsPage = () => {
         : r
       )
     );
+    toast.success('Demande validée avec succès', { title: 'Rendez-vous' });
     setShowModal(false);
     setSelectedRequest(null);
   };
 
   const handleReject = () => {
     if (!selectedRequest || !processingNote.trim()) {
-      alert('Veuillez indiquer une raison du rejet');
+      toast.warning('Veuillez indiquer une raison du rejet');
       return;
     }
     setRequests(prev =>
@@ -153,6 +157,7 @@ const AppointmentRequestsPage = () => {
         : r
       )
     );
+    toast.info('Demande rejetée', { title: 'Rendez-vous' });
     setShowModal(false);
     setSelectedRequest(null);
   };

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { DataTable, Badge, Button, Modal } from '../components/ui';
 import { TableColumn } from '../../types/admin';
 import { Partner, PartnershipApplication, PartnerCategory, PartnershipTier } from '../../types/partner';
+import { useToast } from '../../components/common';
 
 // Mock data - aligned with Partner type
 const mockPartners: Partner[] = [
@@ -114,10 +115,12 @@ const PartnersManagementPage = () => {
     setShowPartnerModal(true);
   };
 
+  const toast = useToast();
+
   // Save partner
   const handleSavePartner = () => {
     if (!partnerForm.name?.trim()) {
-      alert('Veuillez entrer le nom du partenaire');
+      toast.warning('Veuillez entrer le nom du partenaire');
       return;
     }
 
@@ -127,6 +130,7 @@ const PartnersManagementPage = () => {
       setPartners(prev => prev.map(p =>
         p.id === editingPartner.id ? { ...p, ...partnerForm, slug } as Partner : p
       ));
+      toast.success('Partenaire modifié avec succès');
     } else {
       const newPartner: Partner = {
         ...partnerForm,
@@ -135,6 +139,7 @@ const PartnersManagementPage = () => {
         status: 'active',
       } as Partner;
       setPartners(prev => [...prev, newPartner]);
+      toast.success('Partenaire ajouté avec succès');
     }
     setShowPartnerModal(false);
   };

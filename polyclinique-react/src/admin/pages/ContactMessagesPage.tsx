@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { DataTable, Badge, Button, Modal } from '../components/ui';
 import { TableColumn } from '../../types/admin';
+import { useToast } from '../../components/common';
 
 /**
  * Contact Message - messages from the contact form and quotation requests
@@ -133,9 +134,11 @@ const ContactMessagesPage = () => {
     }
   };
 
+  const toast = useToast();
+
   const handleReply = () => {
     if (!selectedMessage || !replyText.trim()) {
-      alert('Veuillez saisir une réponse');
+      toast.warning('Veuillez saisir une réponse');
       return;
     }
     // In production, this would send an email
@@ -144,9 +147,9 @@ const ContactMessagesPage = () => {
         ? { ...m, status: 'replied' as const, repliedAt: new Date().toISOString() } 
         : m
     ));
+    toast.success('Réponse envoyée avec succès', { title: 'Message' });
     setShowModal(false);
     setSelectedMessage(null);
-    alert('Réponse envoyée! (simulation)');
   };
 
   const unreadCount = messages.filter(m => m.status === 'unread').length;

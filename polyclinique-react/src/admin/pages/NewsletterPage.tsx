@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { DataTable, Badge, Button, Modal } from '../components/ui';
 import { TableColumn } from '../../types/admin';
+import { useToast } from '../../components/common';
 
 /**
  * Newsletter Subscriber
@@ -93,9 +94,11 @@ const NewsletterPage = () => {
 
   const activeCount = subscribers.filter(s => s.status === 'active').length;
 
+  const toast = useToast();
+
   const handleAddSubscriber = () => {
     if (!newEmail.trim()) {
-      alert('Veuillez saisir une adresse email');
+      toast.warning('Veuillez saisir une adresse email');
       return;
     }
     const newSubscriber: NewsletterSubscriber = {
@@ -107,6 +110,7 @@ const NewsletterPage = () => {
       source: 'manual',
     };
     setSubscribers(prev => [newSubscriber, ...prev]);
+    toast.success('Abonné ajouté avec succès', { title: 'Newsletter' });
     setShowAddModal(false);
     setNewEmail('');
     setNewName('');

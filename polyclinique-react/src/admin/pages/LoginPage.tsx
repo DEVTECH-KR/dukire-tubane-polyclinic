@@ -1,32 +1,137 @@
-import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAdmin } from '../context';
+import { validateEmail, validateRequired, validateMinLength } from '../../utils/validation';
+import { sanitizeEmail } from '../../utils/sanitize';
+
+/**
+ * LoginPage Component
+ * Professional, secure login page with proper validation
+ * Backend-ready: prepared for API integration
+ */
+
+interface FormErrors {
+  email?: string;
+  password?: string;
+}
 
 const LoginPage = () => {
   const { login, isLoading } = useAdmin();
   const navigate = useNavigate();
+  const location = useLocation();
   
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [apiError, setApiError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
+  const [loginAttempts, setLoginAttempts] = useState(0);
+  const [isLocked, setIsLocked] = useState(false);
+  const [lockTimer, setLockTimer] = useState(0);
+
+  // Check for success message from password reset
+  useEffect(() => {
+    if (location.state?.message) {
+      setSuccessMessage(location.state.message);
+      // Clear the state
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
+
+  // Lockout timer
+  useEffect(() => {
+    let interval: ReturnType<typeof setInterval>;
+    if (isLocked && lockTimer > 0) {
+      interval = setInterval(() => {
+        setLockTimer(prev => {
+          if (prev <= 1) {
+            setIsLocked(false);
+            setLoginAttempts(0);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [isLocked, lockTimer]);
+
+  const validateForm = (): boolean => {
+    const newErrors: FormErrors = {};
+
+    // Validate email
+    const emailRequired = validateRequired(email, 'L\'adresse email');
+    if (!emailRequired.isValid) {
+      newErrors.email = emailRequired.message;
+    } else {
+      const emailValid = validateEmail(email);
+      if (!emailValid.isValid) {
+        newErrors.email = emailValid.message;
+      }
+    }
+
+    // Validate password
+    const passwordRequired = validateRequired(password, 'Le mot de passe');
+    if (!passwordRequired.isValid) {
+      newErrors.password = passwordRequired.message;
+    } else {
+      const passwordLength = validateMinLength(password, 6, 'Le mot de passe');
+      if (!passwordLength.isValid) {
+        newErrors.password = passwordLength.message;
+      }
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setApiError('');
+    setSuccessMessage('');
 
-    if (!email || !password) {
-      setError('Veuillez remplir tous les champs.');
+    if (isLocked) {
+      setApiError(`Trop de tentatives. Réessayez dans ${lockTimer} secondes.`);
       return;
     }
 
-    const success = await login(email, password);
-    
-    if (success) {
-      navigate('/admin');
-    } else {
-      setError('Email ou mot de passe incorrect.');
+    if (!validateForm()) {
+      return;
+    }
+
+    // Sanitize email
+    const cleanEmail = sanitizeEmail(email);
+
+    try {
+      const success = await login(cleanEmail, password);
+      
+      if (success) {
+        // TODO: Check if 2FA is enabled
+        // if (user.twoFactorEnabled) {
+        //   navigate('/admin/2fa-verify', { state: { pendingAuth: true, email: cleanEmail } });
+        //   return;
+        // }
+        
+        navigate('/admin');
+      } else {
+        // Increment login attempts
+        const newAttempts = loginAttempts + 1;
+        setLoginAttempts(newAttempts);
+        
+        // Lock after 5 failed attempts
+        if (newAttempts >= 5) {
+          setIsLocked(true);
+          setLockTimer(30); // 30 second lockout
+          setApiError('Trop de tentatives de connexion. Compte temporairement verrouillé.');
+        } else {
+          // Generic error message - don't reveal if email exists
+          setApiError(`Identifiants incorrects. ${5 - newAttempts} tentative${5 - newAttempts > 1 ? 's' : ''} restante${5 - newAttempts > 1 ? 's' : ''}.`);
+        }
+      }
+    } catch {
+      setApiError('Une erreur est survenue. Veuillez réessayer.');
     }
   };
 
@@ -38,7 +143,10 @@ const LoginPage = () => {
           {/* Logo */}
           <div className="text-center mb-8">
             <Link to="/" className="inline-block">
-              <h1 className="text-3xl font-bold text-primary dark:text-white">
+              <div className="w-16 h-16 bg-gradient-to-br from-primary to-secondary rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
+                <i className="bi bi-hospital text-3xl text-white" aria-hidden="true"></i>
+              </div>
+              <h1 className="text-2xl font-bold text-primary dark:text-white">
                 Dukire<span className="text-secondary">Tubane</span>
               </h1>
             </Link>
@@ -47,61 +155,161 @@ const LoginPage = () => {
 
           {/* Welcome */}
           <div className="mb-8">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Bienvenue! 👋</h2>
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Bienvenue!</h2>
             <p className="text-gray-500 mt-1">Connectez-vous pour accéder à l'espace d'administration.</p>
           </div>
 
-          {/* Error Alert */}
-          {error && (
-            <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-center gap-3">
-              <i className="bi bi-exclamation-circle text-red-500"></i>
-              <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+          {/* Demo Credentials - Development Only */}
+          {import.meta.env.DEV && (
+            <div className="mb-6 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl">
+              <div className="flex items-start gap-3">
+                <i className="bi bi-info-circle-fill text-blue-500 text-lg mt-0.5" aria-hidden="true"></i>
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-blue-800 dark:text-blue-200 mb-2">
+                    Identifiants de test (développement)
+                  </p>
+                  <div className="space-y-1 text-sm text-blue-700 dark:text-blue-300">
+                    <p><span className="font-medium">Email:</span> admin@dukiretubane.bi</p>
+                    <p><span className="font-medium">Mot de passe:</span> admin123</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmail('admin@dukiretubane.bi');
+                      setPassword('admin123');
+                    }}
+                    className="mt-3 text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
+                  >
+                    <i className="bi bi-lightning-fill" aria-hidden="true"></i>
+                    Remplir automatiquement
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Success Message */}
+          {successMessage && (
+            <div className="mb-6 p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl" role="alert">
+              <p className="text-sm text-green-700 dark:text-green-300 flex items-center">
+                <i className="bi bi-check-circle-fill mr-2" aria-hidden="true"></i>
+                {successMessage}
+              </p>
+            </div>
+          )}
+
+          {/* Lockout Warning */}
+          {isLocked && (
+            <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl text-center" role="alert">
+              <i className="bi bi-lock-fill text-2xl text-red-500 mb-2" aria-hidden="true"></i>
+              <p className="text-red-800 dark:text-red-200 font-medium">
+                Compte temporairement verrouillé
+              </p>
+              <p className="text-red-600 dark:text-red-300 text-sm">
+                Réessayez dans {lockTimer} secondes
+              </p>
+            </div>
+          )}
+
+          {/* API Error Alert */}
+          {apiError && !isLocked && (
+            <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl" role="alert">
+              <p className="text-sm text-red-600 dark:text-red-400 flex items-center">
+                <i className="bi bi-exclamation-triangle-fill mr-2" aria-hidden="true"></i>
+                {apiError}
+              </p>
             </div>
           )}
 
           {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} noValidate className="space-y-5">
             {/* Email */}
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label 
+                htmlFor="email" 
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+              >
                 Adresse email
               </label>
               <div className="relative">
-                <i className="bi bi-envelope absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true">
+                  <i className="bi bi-envelope"></i>
+                </span>
                 <input
                   type="email"
                   id="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@dukiretubane.bi"
-                  className="w-full pl-11 pr-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-secondary/50 focus:border-secondary transition-colors"
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (errors.email) setErrors({ ...errors, email: undefined });
+                  }}
+                  placeholder="votre@email.com"
+                  autoComplete="email"
+                  disabled={isLoading || isLocked}
+                  aria-invalid={!!errors.email}
+                  aria-describedby={errors.email ? 'email-error' : undefined}
+                  className={`w-full pl-11 pr-4 py-3 border rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 transition-colors ${
+                    errors.email 
+                      ? 'border-red-500 focus:ring-red-500/20' 
+                      : 'border-gray-300 dark:border-gray-600 focus:ring-secondary/20 focus:border-secondary'
+                  } ${isLocked ? 'opacity-50' : ''}`}
                 />
               </div>
+              {errors.email && (
+                <p id="email-error" className="mt-2 text-sm text-red-500" role="alert">
+                  <i className="bi bi-exclamation-circle mr-1" aria-hidden="true"></i>
+                  {errors.email}
+                </p>
+              )}
             </div>
 
             {/* Password */}
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label 
+                htmlFor="password" 
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+              >
                 Mot de passe
               </label>
               <div className="relative">
-                <i className="bi bi-lock absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true">
+                  <i className="bi bi-lock"></i>
+                </span>
                 <input
                   type={showPassword ? 'text' : 'password'}
                   id="password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (errors.password) setErrors({ ...errors, password: undefined });
+                  }}
                   placeholder="••••••••"
-                  className="w-full pl-11 pr-12 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-secondary/50 focus:border-secondary transition-colors"
+                  autoComplete="current-password"
+                  disabled={isLoading || isLocked}
+                  aria-invalid={!!errors.password}
+                  aria-describedby={errors.password ? 'password-error' : undefined}
+                  className={`w-full pl-11 pr-12 py-3 border rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 transition-colors ${
+                    errors.password 
+                      ? 'border-red-500 focus:ring-red-500/20' 
+                      : 'border-gray-300 dark:border-gray-600 focus:ring-secondary/20 focus:border-secondary'
+                  } ${isLocked ? 'opacity-50' : ''}`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                  aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                  disabled={isLocked}
                 >
-                  <i className={`bi ${showPassword ? 'bi-eye-slash' : 'bi-eye'}`}></i>
+                  <i className={`bi ${showPassword ? 'bi-eye-slash' : 'bi-eye'}`} aria-hidden="true"></i>
                 </button>
               </div>
+              {errors.password && (
+                <p id="password-error" className="mt-2 text-sm text-red-500" role="alert">
+                  <i className="bi bi-exclamation-circle mr-1" aria-hidden="true"></i>
+                  {errors.password}
+                </p>
+              )}
             </div>
 
             {/* Remember & Forgot */}
@@ -111,55 +319,53 @@ const LoginPage = () => {
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
+                  disabled={isLocked}
                   className="w-4 h-4 rounded border-gray-300 text-secondary focus:ring-secondary"
                 />
                 <span className="text-sm text-gray-600 dark:text-gray-400">Se souvenir de moi</span>
               </label>
-              <a href="#" className="text-sm text-secondary hover:underline">
+              <Link 
+                to="/admin/forgot-password" 
+                className="text-sm text-secondary hover:text-secondary/80 transition-colors"
+              >
                 Mot de passe oublié?
-              </a>
+              </Link>
             </div>
 
             {/* Submit */}
             <button
               type="submit"
-              disabled={isLoading}
-              className="w-full py-3 bg-secondary text-white font-semibold rounded-xl hover:bg-secondary/90 focus:outline-none focus:ring-2 focus:ring-secondary/50 transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              disabled={isLoading || isLocked}
+              className="w-full py-3.5 bg-secondary text-white font-semibold rounded-xl hover:bg-secondary/90 focus:outline-none focus:ring-2 focus:ring-secondary/50 focus:ring-offset-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {isLoading ? (
                 <>
-                  <i className="bi bi-arrow-clockwise animate-spin"></i>
+                  <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" aria-hidden="true"></span>
                   Connexion en cours...
                 </>
               ) : (
                 <>
-                  <i className="bi bi-box-arrow-in-right"></i>
+                  <i className="bi bi-box-arrow-in-right" aria-hidden="true"></i>
                   Se connecter
                 </>
               )}
             </button>
           </form>
 
-          {/* Demo Credentials */}
-          <div className="mt-8 p-4 bg-gray-50 dark:bg-gray-800 rounded-xl">
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2 flex items-center gap-1">
-              <i className="bi bi-info-circle"></i>
-              Identifiants de démonstration:
+          {/* Security Notice */}
+          <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl">
+            <p className="text-xs text-blue-700 dark:text-blue-300 flex items-start">
+              <i className="bi bi-shield-check mr-2 mt-0.5" aria-hidden="true"></i>
+              <span>
+                Connexion sécurisée. Vos données sont protégées par chiffrement SSL.
+              </span>
             </p>
-            <div className="space-y-1 text-sm">
-              <p className="text-gray-600 dark:text-gray-300">
-                <span className="font-medium">Email:</span> admin@dukiretubane.bi
-              </p>
-              <p className="text-gray-600 dark:text-gray-300">
-                <span className="font-medium">Mot de passe:</span> admin123
-              </p>
-            </div>
           </div>
 
           {/* Back to site */}
           <div className="mt-6 text-center">
-            <Link to="/" className="text-sm text-gray-500 hover:text-secondary transition-colors">
-              <i className="bi bi-arrow-left mr-1"></i>
+            <Link to="/" className="text-sm text-gray-500 hover:text-secondary transition-colors inline-flex items-center">
+              <i className="bi bi-arrow-left mr-2" aria-hidden="true"></i>
               Retour au site
             </Link>
           </div>
@@ -170,7 +376,7 @@ const LoginPage = () => {
       <div className="hidden lg:flex lg:flex-1 bg-gradient-to-br from-primary to-primary/80 items-center justify-center p-12">
         <div className="max-w-md text-center text-white">
           <div className="w-24 h-24 bg-white/20 rounded-full mx-auto mb-8 flex items-center justify-center">
-            <i className="bi bi-shield-check text-5xl"></i>
+            <i className="bi bi-shield-check text-5xl" aria-hidden="true"></i>
           </div>
           <h2 className="text-3xl font-bold mb-4">Espace Administration</h2>
           <p className="text-white/80 text-lg mb-8">
@@ -178,22 +384,22 @@ const LoginPage = () => {
           </p>
           <div className="grid grid-cols-2 gap-4 text-left">
             <div className="bg-white/10 rounded-xl p-4">
-              <i className="bi bi-calendar-check text-2xl mb-2"></i>
+              <i className="bi bi-calendar-check text-2xl mb-2" aria-hidden="true"></i>
               <p className="font-semibold">Rendez-vous</p>
               <p className="text-sm text-white/70">Gestion complète</p>
             </div>
             <div className="bg-white/10 rounded-xl p-4">
-              <i className="bi bi-people text-2xl mb-2"></i>
-              <p className="font-semibold">Patients</p>
-              <p className="text-sm text-white/70">Base de données</p>
+              <i className="bi bi-people text-2xl mb-2" aria-hidden="true"></i>
+              <p className="font-semibold">Équipe</p>
+              <p className="text-sm text-white/70">Médecins & staff</p>
             </div>
             <div className="bg-white/10 rounded-xl p-4">
-              <i className="bi bi-newspaper text-2xl mb-2"></i>
+              <i className="bi bi-newspaper text-2xl mb-2" aria-hidden="true"></i>
               <p className="font-semibold">Contenu</p>
               <p className="text-sm text-white/70">Publications</p>
             </div>
             <div className="bg-white/10 rounded-xl p-4">
-              <i className="bi bi-graph-up text-2xl mb-2"></i>
+              <i className="bi bi-graph-up text-2xl mb-2" aria-hidden="true"></i>
               <p className="font-semibold">Statistiques</p>
               <p className="text-sm text-white/70">Analyses</p>
             </div>

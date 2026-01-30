@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { DataTable, Badge, Button, Modal } from '../components/ui';
 import { TableColumn } from '../../types/admin';
 import { AdminUser, AdminRole, Permission } from '../../types/admin';
+import { useToast, useConfirm } from '../../components/common';
 
 /**
  * Users Management Page
@@ -220,14 +221,16 @@ const UsersManagementPage = () => {
     setShowModal(true);
   };
 
+  const toast = useToast();
+
   const handleSave = () => {
     if (!formData.email || !formData.firstName || !formData.lastName) {
-      alert('Veuillez remplir tous les champs obligatoires');
+      toast.warning('Veuillez remplir tous les champs obligatoires');
       return;
     }
 
     if (!editingUser && !formData.password) {
-      alert('Veuillez définir un mot de passe pour le nouvel utilisateur');
+      toast.warning('Veuillez définir un mot de passe pour le nouvel utilisateur');
       return;
     }
 
@@ -235,6 +238,7 @@ const UsersManagementPage = () => {
       setUsers(prev => prev.map(u =>
         u.id === editingUser.id ? { ...u, ...formData } as AdminUser : u
       ));
+      toast.success('Utilisateur modifié avec succès');
     } else {
       const newUser: AdminUser = {
         ...formData,
@@ -243,13 +247,24 @@ const UsersManagementPage = () => {
         createdAt: new Date().toISOString(),
       } as AdminUser;
       setUsers(prev => [...prev, newUser]);
+      toast.success('Utilisateur créé avec succès');
     }
     setShowModal(false);
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm('Êtes-vous sûr de vouloir supprimer cet utilisateur?')) {
+  const { confirm, ConfirmDialogComponent } = useConfirm();
+
+  const handleDelete = async (id: string) => {
+    const confirmed = await confirm({
+      title: 'Supprimer l\'utilisateur',
+      message: 'Êtes-vous sûr de vouloir supprimer cet utilisateur? Cette action est irréversible.',
+      confirmLabel: 'Supprimer',
+      variant: 'danger',
+    });
+    
+    if (confirmed) {
       setUsers(prev => prev.filter(u => u.id !== id));
+      toast.success('Utilisateur supprimé avec succès');
     }
   };
 
@@ -452,6 +467,9 @@ const UsersManagementPage = () => {
           </label>
         </div>
       </Modal>
+
+      {/* Confirm Dialog */}
+      {ConfirmDialogComponent}
     </div>
   );
 };
