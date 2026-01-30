@@ -170,7 +170,7 @@ const LoginPage = () => {
                   </p>
                   <div className="space-y-1 text-sm text-blue-700 dark:text-blue-300">
                     <p><span className="font-medium">Email:</span> admin@dukiretubane.bi</p>
-                    <p><span className="font-medium">Mot de passe:</span> admin123</p>
+                    <p><span className="font-medium">Mot de passe:</span> admin1234</p>
                   </div>
                   <button
                     type="button"
