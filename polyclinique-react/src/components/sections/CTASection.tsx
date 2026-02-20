@@ -1,7 +1,24 @@
 import { Link } from 'react-router-dom';
-import { clinicInfo } from '../../data/mockData';
+import { useSettings } from '../../context/SettingsContext';
+import { usePublicStats } from '../../hooks/usePublicStats';
+
+/**
+ * Helper to format large numbers for display.
+ */
+const formatStat = (value: number, suffix = '+'): string => {
+  if (value >= 1000) {
+    const k = Math.floor(value / 1000);
+    return `${k}K${suffix}`;
+  }
+  return `${value}${suffix}`;
+};
 
 const CTASection = () => {
+  const { settings } = useSettings();
+  const { stats } = usePublicStats();
+
+  const phone = settings?.contact?.phone || '+257 61 24 90 34';
+
   return (
     <section className="section bg-gray-50">
       <div className="container mx-auto px-4">
@@ -32,7 +49,7 @@ const CTASection = () => {
             </div>
             <div className="hidden lg:block">
               <img
-                src="/assets/img/health/showcase-2.webp"
+                src={settings?.sectionImages?.ctaBanner || '/assets/img/health/showcase-2.webp'}
                 alt="Soins de santé"
                 className="rounded-xl shadow-xl"
               />
@@ -43,19 +60,19 @@ const CTASection = () => {
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-12" data-aos="fade-up" data-aos-delay="100">
           <div className="text-center p-6 bg-white rounded-xl shadow-card">
-            <div className="text-4xl font-bold text-secondary mb-2">10+</div>
+            <div className="text-4xl font-bold text-secondary mb-2">{formatStat(stats.yearsOfExperience)}</div>
             <div className="text-gray-600">Années d'Expérience</div>
           </div>
           <div className="text-center p-6 bg-white rounded-xl shadow-card">
-            <div className="text-4xl font-bold text-secondary mb-2">15K+</div>
+            <div className="text-4xl font-bold text-secondary mb-2">{formatStat(stats.patients)}</div>
             <div className="text-gray-600">Patients Satisfaits</div>
           </div>
           <div className="text-center p-6 bg-white rounded-xl shadow-card">
-            <div className="text-4xl font-bold text-secondary mb-2">50+</div>
+            <div className="text-4xl font-bold text-secondary mb-2">{formatStat(stats.doctors)}</div>
             <div className="text-gray-600">Personnel Médical</div>
           </div>
           <div className="text-center p-6 bg-white rounded-xl shadow-card">
-            <div className="text-4xl font-bold text-secondary mb-2">13</div>
+            <div className="text-4xl font-bold text-secondary mb-2">{stats.departments}</div>
             <div className="text-gray-600">Départements</div>
           </div>
         </div>
@@ -78,11 +95,11 @@ const CTASection = () => {
             </div>
             <div className="flex flex-wrap gap-4">
               <a
-                href={`tel:${clinicInfo.phone[0]}`}
+                href={`tel:${phone}`}
                 className="bg-white text-secondary px-6 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors inline-flex items-center"
               >
                 <i className="bi bi-telephone mr-2"></i>
-                {clinicInfo.phone[0]}
+                {phone}
               </a>
               <Link
                 to="/contact"

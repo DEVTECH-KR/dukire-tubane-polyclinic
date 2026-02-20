@@ -53,7 +53,9 @@ const Layout = ({ children }: LayoutProps) => {
     <div className="min-h-screen flex flex-col overflow-x-hidden">
       <AnnouncementBanner />
       <Header bannerHeight={bannerHeight} />
-      <main className="flex-grow">{children}</main>
+      <main id="main-content" className="flex-grow" role="main" tabIndex={-1}>
+        {children}
+      </main>
       <Footer />
       <ScrollToTop />
     </div>

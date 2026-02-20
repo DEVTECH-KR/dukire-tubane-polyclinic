@@ -1,30 +1,48 @@
-import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { AdminUser, AdminNotification, Permission } from '../../types/admin';
+import { authService, LoginResponse } from '../../services/authService';
+import { tokenManager, ApiError } from '../../services/api';
+import { notificationService } from '../../services/admin';
+import { useNotificationSocket } from '../../hooks/useNotificationSocket';
 
 /**
  * AdminContext
  * Centralized state management for the admin panel
  * 
- * SECURITY NOTE: This implementation uses mock authentication for development.
- * For production, replace the login function with actual API calls and:
- * - Use httpOnly cookies for token storage (preferred) or secure token storage
- * - Implement proper JWT validation
- * - Add CSRF protection
- * - Enable 2FA verification
+ * Features:
+ * - Real API authentication with JWT tokens
+ * - Automatic token refresh
+ * - Session timeout management
+ * - 2FA support
+ * - Permission-based access control
  */
 
-// Token key constant - use same key everywhere
-const TOKEN_KEY = 'adminToken';
-const SESSION_TIMEOUT = 30 * 60 * 1000; // 30 minutes
+// Session timeout (from env or default 30 minutes)
+const SESSION_TIMEOUT = (parseInt(import.meta.env.VITE_SESSION_TIMEOUT || '30', 10)) * 60 * 1000;
+
+// ===========================================
+// Types
+// ===========================================
+
+export interface LoginResult {
+  success: boolean;
+  requires2FA?: boolean;
+  pendingToken?: string;
+  rememberMe?: boolean;
+  error?: string;
+  remainingAttempts?: number;
+}
 
 interface AdminContextType {
   // User & Auth
   user: AdminUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<boolean>;
-  logout: () => void;
-  updateProfile: (data: Partial<AdminUser>) => void;
+  login: (email: string, password: string, rememberMe?: boolean) => Promise<LoginResult>;
+  verify2FA: (code: string, pendingToken: string, rememberMe?: boolean) => Promise<LoginResult>;
+  logout: () => Promise<void>;
+  updateProfile: (data: Partial<AdminUser>) => Promise<void>;
+  refreshUser: () => Promise<void>;
   
   // Permissions
   hasPermission: (permission: Permission) => boolean;
@@ -45,122 +63,64 @@ interface AdminContextType {
   addNotification: (notification: Omit<AdminNotification, 'id' | 'createdAt' | 'read'>) => void;
   deleteNotification: (id: string) => void;
   deleteAllNotifications: () => void;
+  
+  // WebSocket status
+  isSocketConnected: boolean;
 }
 
 const AdminContext = createContext<AdminContextType | undefined>(undefined);
 
-/**
- * DEVELOPMENT ONLY: Mock admin user
- * TODO: Remove for production - users should come from API
- */
-const mockAdminUser: AdminUser = {
-  id: 'admin-001',
-  email: 'admin@dukiretubane.bi',
-  firstName: 'Admin',
-  lastName: 'User',
-  avatar: '/assets/img/team/default-avatar.png',
-  role: 'super_admin',
-  permissions: [
-    'dashboard.view',
-    'users.view', 'users.create', 'users.edit', 'users.delete',
-    'doctors.view', 'doctors.create', 'doctors.edit', 'doctors.delete',
-    'appointments.view', 'appointments.create', 'appointments.edit', 'appointments.delete',
-    'news.view', 'news.create', 'news.edit', 'news.delete',
-    'partners.view', 'partners.create', 'partners.edit', 'partners.delete',
-    'gallery.view', 'gallery.create', 'gallery.edit', 'gallery.delete',
-    'testimonials.view', 'testimonials.create', 'testimonials.edit', 'testimonials.delete',
-    'settings.view', 'settings.edit',
-    'system.view', 'system.manage',
-  ],
-  isActive: true,
-  lastLogin: new Date().toISOString(),
-  createdAt: '2024-01-01T00:00:00Z',
-  updatedAt: new Date().toISOString(),
-};
-
-// Mock notifications with actionUrls
-const mockNotifications: AdminNotification[] = [
-  {
-    id: '1',
-    type: 'info',
-    title: 'Nouvelle demande de RDV',
-    message: 'Marie Nshimirimana a demandé un rendez-vous pour demain.',
-    read: false,
-    actionUrl: '/admin/appointment-requests',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: '2',
-    type: 'success',
-    title: 'Nouveau message',
-    message: 'Vous avez reçu une demande de devis de Jean Ndayisaba.',
-    read: false,
-    actionUrl: '/admin/messages',
-    createdAt: new Date(Date.now() - 1800000).toISOString(),
-  },
-  {
-    id: '3',
-    type: 'warning',
-    title: 'Demande de partenariat',
-    message: 'HealthTech Solutions souhaite devenir partenaire.',
-    read: false,
-    actionUrl: '/admin/partners/requests',
-    createdAt: new Date(Date.now() - 3600000).toISOString(),
-  },
-  {
-    id: '4',
-    type: 'info',
-    title: 'Nouvel abonné newsletter',
-    message: 'pierre.niyongabo@email.com s\'est inscrit à la newsletter.',
-    read: true,
-    actionUrl: '/admin/newsletter',
-    createdAt: new Date(Date.now() - 7200000).toISOString(),
-  },
-];
+// ===========================================
+// Provider Component
+// ===========================================
 
 export const AdminProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<AdminUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [notifications, setNotifications] = useState<AdminNotification[]>(mockNotifications);
+  const [notifications, setNotifications] = useState<AdminNotification[]>([]);
   const [lastActivity, setLastActivity] = useState<number>(Date.now());
+  
+  // Track if we've shown a notification toast to avoid duplicates
+  const shownNotificationIds = useRef<Set<string>>(new Set());
 
-  /**
-   * Logout function - clears user state and token
-   */
-  const logout = useCallback(() => {
-    setUser(null);
-    localStorage.removeItem(TOKEN_KEY);
-    // TODO: Call API to invalidate token server-side
-    // await authService.logout();
+  // ===========================================
+  // Logout Handler
+  // ===========================================
+
+  const logout = useCallback(async () => {
+    try {
+      await authService.logout();
+    } catch {
+      // Ignore errors during logout
+    } finally {
+      setUser(null);
+      setNotifications([]);
+    }
   }, []);
 
-  /**
-   * Update last activity timestamp
-   */
+  // ===========================================
+  // Activity Tracking
+  // ===========================================
+
   const updateActivity = useCallback(() => {
     setLastActivity(Date.now());
   }, []);
 
-  /**
-   * Check session timeout
-   */
+  // Session timeout check
   useEffect(() => {
     if (!user) return;
 
     const checkSession = () => {
       const now = Date.now();
       if (now - lastActivity > SESSION_TIMEOUT) {
-        // Session expired
         logout();
       }
     };
 
-    // Check every minute
     const interval = setInterval(checkSession, 60000);
 
-    // Update activity on user interaction
     const events = ['mousedown', 'keydown', 'scroll', 'touchstart'];
     events.forEach(event => {
       document.addEventListener(event, updateActivity, { passive: true });
@@ -174,33 +134,56 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     };
   }, [user, lastActivity, logout, updateActivity]);
 
-  /**
-   * Check authentication on mount
-   */
+  // ===========================================
+  // Auth Event Listeners
+  // ===========================================
+
+  useEffect(() => {
+    const handleLogout = () => {
+      setUser(null);
+      setNotifications([]);
+    };
+
+    window.addEventListener('auth:logout', handleLogout);
+    return () => window.removeEventListener('auth:logout', handleLogout);
+  }, []);
+
+  // ===========================================
+  // Initial Auth Check
+  // ===========================================
+
   useEffect(() => {
     const checkAuth = async () => {
-      const token = localStorage.getItem(TOKEN_KEY);
-      
-      if (token) {
-        // TODO: Replace with actual token validation API call
-        // const response = await authService.validateToken(token);
-        // if (response.valid) {
-        //   setUser(response.user);
-        // }
-        
-        // DEVELOPMENT: Auto-login with mock user when token exists
-        setUser(mockAdminUser);
+      if (!tokenManager.isAuthenticated()) {
+        setIsLoading(false);
+        return;
       }
-      
-      setIsLoading(false);
+
+      try {
+        const currentUser = await authService.getCurrentUser();
+        setUser(currentUser);
+        setLastActivity(Date.now());
+        
+        // TODO: Load notifications from API
+        // const notifs = await notificationService.getNotifications();
+        // setNotifications(notifs);
+      } catch (error) {
+        const apiError = error as ApiError;
+        if (apiError.status === 401) {
+          tokenManager.clearTokens();
+        }
+      } finally {
+        setIsLoading(false);
+      }
     };
 
     checkAuth();
   }, []);
 
-  /**
-   * Auto dark mode based on system preference
-   */
+  // ===========================================
+  // Dark Mode
+  // ===========================================
+
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     
@@ -218,60 +201,95 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     return () => mediaQuery.removeEventListener('change', handleChange);
   }, []);
 
-  /**
-   * Login function
-   * TODO: Replace with actual API call for production
-   */
-  const login = async (email: string, password: string): Promise<boolean> => {
+  // ===========================================
+  // Login
+  // ===========================================
+
+  const login = async (email: string, password: string, rememberMe: boolean = false): Promise<LoginResult> => {
     setIsLoading(true);
     try {
-      // Simulate API call delay
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      const response: LoginResponse = await authService.login({ email, password, rememberMe });
       
-      // TODO: Replace with actual API authentication
-      // const response = await authService.login(email, password);
-      // if (response.success) {
-      //   if (response.requiresTwoFactor) {
-      //     // Return special state for 2FA
-      //     return { success: true, requiresTwoFactor: true, pendingToken: response.pendingToken };
-      //   }
-      //   setUser(response.user);
-      //   localStorage.setItem(TOKEN_KEY, response.token);
-      //   return { success: true };
-      // }
-      
-      // DEVELOPMENT ONLY: Mock authentication
-      // In production, NEVER hardcode credentials
-      if (import.meta.env.DEV && email === 'admin@dukiretubane.bi' && password === 'admin123') {
-        setUser(mockAdminUser);
-        localStorage.setItem(TOKEN_KEY, 'mock-jwt-token-' + Date.now());
-        setLastActivity(Date.now());
-        return true;
+      if (response.requiresTwoFactor) {
+        return {
+          success: true,
+          requires2FA: true,
+          pendingToken: response.pendingToken,
+          rememberMe, // Pass through for 2FA verification
+        };
       }
+
+      setUser(response.user);
+      setLastActivity(Date.now());
       
-      return false;
+      return { success: true };
     } catch (error) {
-      console.error('Login error:', error);
-      return false;
+      const apiError = error as ApiError;
+      // The error message is already translated by the API client
+      // Include remaining attempts if available
+      return {
+        success: false,
+        error: apiError.message,
+        remainingAttempts: apiError.params?.remainingAttempts as number | undefined,
+      };
     } finally {
       setIsLoading(false);
     }
   };
 
-  /**
-   * Update user profile
-   */
-  const updateProfile = (data: Partial<AdminUser>) => {
-    if (user) {
-      setUser({ ...user, ...data, updatedAt: new Date().toISOString() });
-      // TODO: Call API to persist changes
-      // await userService.updateProfile(data);
+  // ===========================================
+  // 2FA Verification
+  // ===========================================
+
+  const verify2FA = async (code: string, pendingToken: string, rememberMe: boolean = false): Promise<LoginResult> => {
+    setIsLoading(true);
+    try {
+      const response = await authService.verify2FA(code, pendingToken, rememberMe);
+      
+      setUser(response.user);
+      setLastActivity(Date.now());
+      
+      return { success: true };
+    } catch (error) {
+      const apiError = error as ApiError;
+      // The error message is already translated by the API client
+      return {
+        success: false,
+        error: apiError.message,
+      };
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  /**
-   * Permission checking functions
-   */
+  // ===========================================
+  // Profile Management
+  // ===========================================
+
+  const updateProfile = async (data: Partial<AdminUser>) => {
+    if (!user) return;
+
+    try {
+      const updatedUser = await authService.updateProfile(data);
+      setUser(updatedUser);
+    } catch (error) {
+      throw error;
+    }
+  };
+
+  const refreshUser = async () => {
+    try {
+      const currentUser = await authService.getCurrentUser();
+      setUser(currentUser);
+    } catch {
+      // If refresh fails, user state remains unchanged
+    }
+  };
+
+  // ===========================================
+  // Permissions
+  // ===========================================
+
   const hasPermission = (permission: Permission): boolean => {
     if (!user) return false;
     if (user.role === 'super_admin') return true;
@@ -286,19 +304,106 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     return permissions.every(p => hasPermission(p));
   };
 
-  /**
-   * Notification functions
-   */
-  const markAsRead = (id: string) => {
+  // ===========================================
+  // Notifications
+  // ===========================================
+
+  // Load notifications when user is authenticated
+  const loadNotifications = useCallback(async () => {
+    if (!user) return;
+    try {
+      const response = await notificationService.getAll({ pageSize: 50 });
+      setNotifications(response.items || []);
+    } catch {
+      // Silently fail - notifications are not critical
+      setNotifications([]);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (user) {
+      loadNotifications();
+    }
+  }, [user, loadNotifications]);
+
+  // ===========================================
+  // WebSocket Real-time Notifications
+  // ===========================================
+
+  // Handle new notification from WebSocket
+  const handleNewNotification = useCallback((notification: AdminNotification) => {
+    // Add to notifications list if not already present
+    setNotifications(prev => {
+      const exists = prev.some(n => n.id === notification.id);
+      if (exists) return prev;
+      return [notification, ...prev];
+    });
+
+    // Track that we've received this notification (for toast display)
+    if (!shownNotificationIds.current.has(notification.id)) {
+      shownNotificationIds.current.add(notification.id);
+      
+      // Dispatch custom event for toast notification
+      // This allows components outside the context to show toasts
+      window.dispatchEvent(new CustomEvent('admin:new-notification', {
+        detail: notification
+      }));
+    }
+  }, []);
+
+  // WebSocket connection
+  const { 
+    isConnected: isSocketConnected,
+    markAsRead: socketMarkAsRead,
+    markAllAsRead: socketMarkAllAsRead,
+  } = useNotificationSocket({
+    token: tokenManager.getAccessToken(),
+    enabled: !!user,
+    onNotification: handleNewNotification,
+    onConnect: () => {
+      console.log('[AdminContext] WebSocket connected');
+    },
+    onDisconnect: () => {
+      console.log('[AdminContext] WebSocket disconnected');
+    },
+    onError: (error) => {
+      console.error('[AdminContext] WebSocket error:', error);
+    },
+  });
+
+  const markAsRead = async (id: string) => {
     setNotifications(prev =>
       prev.map(n => (n.id === id ? { ...n, read: true } : n))
     );
-    // TODO: Call API to persist
+    try {
+      // Use WebSocket if connected, otherwise fall back to REST API
+      if (isSocketConnected) {
+        socketMarkAsRead(id);
+      } else {
+        await notificationService.markAsRead(id);
+      }
+    } catch {
+      // Revert on error
+      setNotifications(prev =>
+        prev.map(n => (n.id === id ? { ...n, read: false } : n))
+      );
+    }
   };
 
-  const markAllAsRead = () => {
+  const markAllAsRead = async () => {
+    const previousNotifications = notifications;
     setNotifications(prev => prev.map(n => ({ ...n, read: true })));
-    // TODO: Call API to persist
+    try {
+      // Use WebSocket if connected, otherwise fall back to REST API
+      if (isSocketConnected) {
+        socketMarkAllAsRead();
+      } else {
+        await notificationService.markAllAsRead();
+      }
+    } catch {
+      // Revert on error
+      setNotifications(previousNotifications);
+    }
   };
 
   const addNotification = (notification: Omit<AdminNotification, 'id' | 'createdAt' | 'read'>) => {
@@ -311,17 +416,33 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     setNotifications(prev => [newNotification, ...prev]);
   };
 
-  const deleteNotification = (id: string) => {
+  const deleteNotification = async (id: string) => {
+    const previousNotifications = notifications;
     setNotifications(prev => prev.filter(n => n.id !== id));
-    // TODO: Call API to persist
+    try {
+      await notificationService.delete(id);
+    } catch {
+      // Revert on error
+      setNotifications(previousNotifications);
+    }
   };
 
-  const deleteAllNotifications = () => {
+  const deleteAllNotifications = async () => {
+    const previousNotifications = notifications;
     setNotifications([]);
-    // TODO: Call API to persist
+    try {
+      await notificationService.deleteAll();
+    } catch {
+      // Revert on error
+      setNotifications(previousNotifications);
+    }
   };
 
   const unreadCount = notifications.filter(n => !n.read).length;
+
+  // ===========================================
+  // Context Value
+  // ===========================================
 
   return (
     <AdminContext.Provider
@@ -330,8 +451,10 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         isAuthenticated: !!user,
         isLoading,
         login,
+        verify2FA,
         logout,
         updateProfile,
+        refreshUser,
         hasPermission,
         hasAnyPermission,
         hasAllPermissions,
@@ -346,12 +469,17 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         addNotification,
         deleteNotification,
         deleteAllNotifications,
+        isSocketConnected,
       }}
     >
       {children}
     </AdminContext.Provider>
   );
 };
+
+// ===========================================
+// Hook
+// ===========================================
 
 export const useAdmin = () => {
   const context = useContext(AdminContext);

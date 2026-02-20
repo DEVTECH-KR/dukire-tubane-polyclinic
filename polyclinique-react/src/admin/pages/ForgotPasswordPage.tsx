@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { validateEmail, validateRequired } from '../../utils/validation';
 import { sanitizeEmail } from '../../utils/sanitize';
+import { useSettings } from '../../context';
+import authService from '../../services/authService';
 
 /**
  * ForgotPasswordPage Component
- * Professional password recovery flow
- * Backend-ready: prepared for API integration
+ * Professional password recovery flow with real API integration
  */
 
 interface FormErrors {
@@ -14,6 +15,7 @@ interface FormErrors {
 }
 
 const ForgotPasswordPage = () => {
+  const { settings } = useSettings();
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -52,21 +54,29 @@ const ForgotPasswordPage = () => {
       // Sanitize input
       const cleanEmail = sanitizeEmail(email);
 
-      // TODO: Replace with actual API call
-      // await authService.requestPasswordReset(cleanEmail);
-      
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      // Call actual API
+      await authService.forgotPassword(cleanEmail);
       
       // For security, always show success message even if email doesn't exist
-      // This prevents email enumeration attacks
-      console.info('Password reset requested for:', cleanEmail);
-      
+      // This prevents email enumeration attacks (backend should behave the same way)
       setIsSubmitted(true);
     } catch (error) {
-      // Generic error message for security
-      setApiError('Une erreur est survenue. Veuillez réessayer plus tard.');
       console.error('Password reset error:', error);
+      
+      // Check error type to determine how to respond
+      const apiErr = error as { status?: number; code?: string; message?: string };
+      
+      if (apiErr.code === 'AUTH_TOO_MANY_PASSWORD_RESET_REQUESTS') {
+        // Rate limit error - display to user (this is a security feature, not enumeration risk)
+        setApiError(apiErr.message || 'Trop de demandes. Veuillez réessayer dans quelques minutes.');
+      } else if (apiErr.status && apiErr.status >= 500) {
+        // Server error - show generic error message
+        setApiError('Une erreur est survenue. Veuillez réessayer plus tard.');
+      } else {
+        // Other errors (including "user not found") - show success for security
+        // This prevents email enumeration attacks
+        setIsSubmitted(true);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -125,12 +135,20 @@ const ForgotPasswordPage = () => {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950 p-4">
       <div className="w-full max-w-md">
-        {/* Logo & Title */}
+        {/* Logo & Title - Dynamic from settings */}
         <div className="text-center mb-8">
           <Link to="/" className="inline-block mb-6">
-            <div className="w-16 h-16 bg-gradient-to-br from-primary to-secondary rounded-2xl flex items-center justify-center mx-auto shadow-lg">
-              <i className="bi bi-hospital text-3xl text-white" aria-hidden="true"></i>
-            </div>
+            {settings?.logo ? (
+              <img 
+                src={settings.logo} 
+                alt={settings.clinicNameFr || 'Polyclinique'} 
+                className="h-16 w-auto mx-auto object-contain"
+              />
+            ) : (
+              <div className="w-16 h-16 bg-gradient-to-br from-primary to-secondary rounded-2xl flex items-center justify-center mx-auto shadow-lg">
+                <i className="bi bi-hospital text-3xl text-white" aria-hidden="true"></i>
+              </div>
+            )}
           </Link>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
             Mot de passe oublié
@@ -230,7 +248,7 @@ const ForgotPasswordPage = () => {
         <div className="mt-6 text-center">
           <p className="text-xs text-gray-500 dark:text-gray-400">
             <i className="bi bi-shield-lock mr-1" aria-hidden="true"></i>
-            Le lien de réinitialisation expire après 1 heure pour des raisons de sécurité.
+            Le lien de réinitialisation expire après 5 minutes pour des raisons de sécurité.
           </p>
         </div>
       </div>

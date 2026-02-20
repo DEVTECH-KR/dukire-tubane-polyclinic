@@ -1,15 +1,16 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import AOS from 'aos';
 import { newsService } from '../services';
 import { NewsArticle, NewsCategory } from '../types';
+import { sanitizeHtml } from '../utils/sanitize';
 
 const NewsDetailPage = () => {
   const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
   const [article, setArticle] = useState<NewsArticle | null>(null);
   const [relatedArticles, setRelatedArticles] = useState<NewsArticle[]>([]);
   const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
     AOS.init({ duration: 600, easing: 'ease-in-out', once: true });
@@ -20,19 +21,24 @@ const NewsDetailPage = () => {
 
   const loadArticle = async (articleSlug: string) => {
     setLoading(true);
+    setNotFound(false);
     try {
       const data = await newsService.getArticleBySlug(articleSlug);
       if (data) {
         setArticle(data);
         // Load related articles
-        const related = await newsService.getRelatedArticles(data.id, 3);
-        setRelatedArticles(related);
+        try {
+          const related = await newsService.getRelatedArticles(data.id, 3);
+          setRelatedArticles(related || []);
+        } catch {
+          setRelatedArticles([]);
+        }
       } else {
-        navigate('/news', { replace: true });
+        setNotFound(true);
       }
     } catch (error) {
       console.error('Error loading article:', error);
-      navigate('/news', { replace: true });
+      setNotFound(true);
     } finally {
       setLoading(false);
     }
@@ -77,8 +83,27 @@ const NewsDetailPage = () => {
     );
   }
 
-  if (!article) {
-    return null;
+  if (notFound || !article) {
+    return (
+      <div className="min-h-screen flex items-center justify-center pt-20">
+        <div className="text-center px-4">
+          <div className="w-20 h-20 mx-auto mb-6 bg-gray-100 rounded-full flex items-center justify-center">
+            <i className="bi bi-newspaper text-4xl text-gray-400"></i>
+          </div>
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">Article non trouvé</h1>
+          <p className="text-gray-600 mb-6">
+            L'article que vous recherchez n'existe pas ou a été supprimé.
+          </p>
+          <Link
+            to="/news"
+            className="inline-flex items-center gap-2 bg-secondary text-white px-6 py-3 rounded-lg hover:bg-secondary-dark transition-colors"
+          >
+            <i className="bi bi-arrow-left"></i>
+            Retour aux actualités
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -111,19 +136,25 @@ const NewsDetailPage = () => {
               {article.titleFr}
             </h1>
             <div className="flex flex-wrap items-center gap-4 text-white/80 text-sm">
-              {article.author.avatar && (
+              {article.author?.avatar && (
                 <img
                   src={article.author.avatar}
                   alt={article.author.name}
                   className="w-10 h-10 rounded-full border-2 border-white/30"
                 />
               )}
-              <span>{article.author.name}</span>
-              <span>•</span>
-              <span>
-                <i className="bi bi-calendar3 mr-1"></i>
-                {formatDate(article.publishedAt)}
-              </span>
+              {article.author?.name && (
+                <>
+                  <span>{article.author.name}</span>
+                  <span>•</span>
+                </>
+              )}
+              {article.publishedAt && (
+                <span>
+                  <i className="bi bi-calendar3 mr-1"></i>
+                  {formatDate(article.publishedAt)}
+                </span>
+              )}
               <span>•</span>
               <span>
                 <i className="bi bi-clock mr-1"></i>
@@ -154,58 +185,17 @@ const NewsDetailPage = () => {
             {/* Main Content */}
             <article className="lg:w-2/3" data-aos="fade-up">
               <div className="bg-white rounded-xl shadow-card p-6 md:p-10">
-                {/* Lead */}
-                <p className="text-xl text-gray-700 leading-relaxed mb-8 font-medium">
-                  {article.excerptFr}
-                </p>
-
-                {/* Content */}
-                <div className="prose prose-lg max-w-none">
-                  {article.contentFr.split('\n\n').map((paragraph, index) => {
-                    // Check if it's a heading
-                    if (paragraph.startsWith('**') && paragraph.endsWith('**')) {
-                      return (
-                        <h3 key={index} className="text-xl font-semibold text-primary mt-6 mb-3">
-                          {paragraph.replace(/\*\*/g, '')}
-                        </h3>
-                      );
-                    }
-                    // Check if it's a list
-                    if (paragraph.startsWith('- ')) {
-                      const items = paragraph.split('\n').filter(line => line.startsWith('- '));
-                      return (
-                        <ul key={index} className="list-disc list-inside text-gray-600 space-y-2 my-4">
-                          {items.map((item, i) => (
-                            <li key={i}>{item.substring(2)}</li>
-                          ))}
-                        </ul>
-                      );
-                    }
-                    // Check if it contains bold text
-                    if (paragraph.includes('**')) {
-                      const parts = paragraph.split(/(\*\*[^*]+\*\*)/g);
-                      return (
-                        <p key={index} className="text-gray-600 mb-4 leading-relaxed">
-                          {parts.map((part, i) =>
-                            part.startsWith('**') && part.endsWith('**') ? (
-                              <strong key={i} className="text-primary">
-                                {part.replace(/\*\*/g, '')}
-                              </strong>
-                            ) : (
-                              part
-                            )
-                          )}
-                        </p>
-                      );
-                    }
-                    // Regular paragraph
-                    return (
-                      <p key={index} className="text-gray-600 mb-4 leading-relaxed">
-                        {paragraph}
-                      </p>
-                    );
-                  })}
-                </div>
+                {/* Content - Render HTML safely */}
+                <div 
+                  className="prose prose-lg max-w-none dark:prose-invert
+                    prose-headings:text-primary prose-headings:font-semibold
+                    prose-p:text-gray-600 prose-p:leading-relaxed
+                    prose-a:text-secondary prose-a:hover:text-secondary-dark
+                    prose-strong:text-primary
+                    prose-ul:text-gray-600 prose-ol:text-gray-600
+                    prose-li:marker:text-secondary"
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(article.contentFr) }}
+                />
 
                 {/* Tags */}
                 <div className="mt-10 pt-6 border-t border-gray-200">
@@ -265,28 +255,32 @@ const NewsDetailPage = () => {
               </div>
 
               {/* Author Box */}
-              <div className="bg-white rounded-xl shadow-card p-6 mt-8" data-aos="fade-up">
-                <div className="flex items-start gap-4">
-                  {article.author.avatar ? (
-                    <img
-                      src={article.author.avatar}
-                      alt={article.author.name}
-                      className="w-16 h-16 rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-16 h-16 rounded-full bg-secondary/10 flex items-center justify-center">
-                      <i className="bi bi-person text-2xl text-secondary"></i>
+              {article.author && (
+                <div className="bg-white rounded-xl shadow-card p-6 mt-8" data-aos="fade-up">
+                  <div className="flex items-start gap-4">
+                    {article.author.avatar ? (
+                      <img
+                        src={article.author.avatar}
+                        alt={article.author.name}
+                        className="w-16 h-16 rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-16 h-16 rounded-full bg-secondary/10 flex items-center justify-center">
+                        <i className="bi bi-person text-2xl text-secondary"></i>
+                      </div>
+                    )}
+                    <div>
+                      <h4 className="font-semibold text-primary text-lg">{article.author.name}</h4>
+                      {article.author.role && (
+                        <p className="text-secondary text-sm mb-2">{article.author.role}</p>
+                      )}
+                      <p className="text-gray-600 text-sm">
+                        Membre de l'équipe de la Polyclinique Dukire Tubane.
+                      </p>
                     </div>
-                  )}
-                  <div>
-                    <h4 className="font-semibold text-primary text-lg">{article.author.name}</h4>
-                    <p className="text-secondary text-sm mb-2">{article.author.role}</p>
-                    <p className="text-gray-600 text-sm">
-                      Membre de l'équipe de la Polyclinique Dukire Tubane.
-                    </p>
                   </div>
                 </div>
-              </div>
+              )}
             </article>
 
             {/* Sidebar */}
@@ -315,9 +309,11 @@ const NewsDetailPage = () => {
                           <h4 className="font-medium text-primary text-sm line-clamp-2 group-hover:text-secondary transition-colors">
                             {related.titleFr}
                           </h4>
-                          <p className="text-xs text-gray-500 mt-1">
-                            {formatDate(related.publishedAt)}
-                          </p>
+                          {related.publishedAt && (
+                            <p className="text-xs text-gray-500 mt-1">
+                              {formatDate(related.publishedAt)}
+                            </p>
+                          )}
                         </div>
                       </Link>
                     ))}

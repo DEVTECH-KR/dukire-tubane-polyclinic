@@ -14,6 +14,7 @@ const AdminHeader = () => {
     unreadCount,
     markAsRead,
     markAllAsRead,
+    isSocketConnected,
   } = useAdmin();
   
   const navigate = useNavigate();
@@ -76,50 +77,63 @@ const AdminHeader = () => {
   };
 
   return (
-    <header className={`fixed top-0 right-0 h-16 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 z-30 transition-all duration-300 ${sidebarCollapsed ? 'left-20' : 'left-0 lg:left-72'}`}>
-      <div className="h-full flex items-center justify-between px-4 lg:px-6">
+    <header className={`fixed top-0 h-16 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 z-30 transition-all duration-300 left-0 right-0 ${sidebarCollapsed ? 'lg:left-20' : 'lg:left-72'}`}>
+      <div className="h-full flex items-center justify-between px-3 sm:px-4 lg:px-6 w-full min-w-0">
         {/* Left Section */}
         <div className="flex items-center gap-2 sm:gap-4">
           {/* Mobile Menu Toggle */}
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
             className="lg:hidden p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+            aria-label={sidebarOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+            aria-expanded={sidebarOpen}
+            type="button"
           >
-            <i className="bi bi-list text-xl"></i>
+            <i className="bi bi-list text-xl" aria-hidden="true"></i>
           </button>
 
           {/* Desktop Collapse Toggle */}
           <button
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
             className="hidden lg:flex p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
-            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={sidebarCollapsed ? 'Développer la barre latérale' : 'Réduire la barre latérale'}
+            aria-expanded={!sidebarCollapsed}
+            type="button"
           >
-            <i className={`bi ${sidebarCollapsed ? 'bi-arrow-bar-right' : 'bi-arrow-bar-left'} text-xl`}></i>
+            <i className={`bi ${sidebarCollapsed ? 'bi-arrow-bar-right' : 'bi-arrow-bar-left'} text-xl`} aria-hidden="true"></i>
           </button>
 
           {/* Search */}
           <div className="hidden sm:flex items-center">
             {showSearch ? (
-              <div className="flex items-center bg-gray-100 dark:bg-gray-800 rounded-lg px-3 py-2">
-                <i className="bi bi-search text-gray-400 mr-2"></i>
+              <div className="flex items-center bg-gray-100 dark:bg-gray-800 rounded-lg px-3 py-2" role="search">
+                <i className="bi bi-search text-gray-400 mr-2" aria-hidden="true"></i>
+                <label htmlFor="admin-search" className="sr-only">Rechercher</label>
                 <input
-                  type="text"
+                  id="admin-search"
+                  type="search"
                   placeholder="Rechercher..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="bg-transparent border-none outline-none w-40 md:w-64 text-sm"
                   autoFocus
                 />
-                <button onClick={() => { setShowSearch(false); setSearchQuery(''); }}>
-                  <i className="bi bi-x text-gray-400 hover:text-gray-600"></i>
+                <button 
+                  onClick={() => { setShowSearch(false); setSearchQuery(''); }}
+                  aria-label="Fermer la recherche"
+                  type="button"
+                >
+                  <i className="bi bi-x text-gray-400 hover:text-gray-600" aria-hidden="true"></i>
                 </button>
               </div>
             ) : (
               <button
                 onClick={() => setShowSearch(true)}
                 className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+                aria-label="Ouvrir la recherche"
+                type="button"
               >
-                <i className="bi bi-search text-xl text-gray-600 dark:text-gray-300"></i>
+                <i className="bi bi-search text-xl text-gray-600 dark:text-gray-300" aria-hidden="true"></i>
               </button>
             )}
           </div>
@@ -142,13 +156,27 @@ const AdminHeader = () => {
             <button
               onClick={() => setShowNotifications(!showNotifications)}
               className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors relative"
+              aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} non lues)` : ''}`}
+              aria-expanded={showNotifications}
+              aria-haspopup="true"
+              type="button"
             >
-              <i className="bi bi-bell text-xl text-gray-600 dark:text-gray-300"></i>
+              <i className="bi bi-bell text-xl text-gray-600 dark:text-gray-300" aria-hidden="true"></i>
               {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
+                <span 
+                  className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center"
+                  aria-hidden="true"
+                >
                   {unreadCount}
                 </span>
               )}
+              {/* WebSocket connection indicator */}
+              <span 
+                className={`absolute bottom-1 right-1 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-gray-900 ${
+                  isSocketConnected ? 'bg-green-500' : 'bg-gray-400'
+                }`}
+                aria-label={isSocketConnected ? 'Connecté en temps réel' : 'Déconnecté du temps réel'}
+              />
             </button>
 
             {/* Notifications Dropdown */}
@@ -226,10 +254,14 @@ const AdminHeader = () => {
             <button
               onClick={() => setShowUserMenu(!showUserMenu)}
               className="flex items-center gap-2 p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+              aria-label="Menu utilisateur"
+              aria-expanded={showUserMenu}
+              aria-haspopup="true"
+              type="button"
             >
               <img
                 src={user?.avatar || '/assets/img/team/default-avatar.png'}
-                alt={user?.firstName}
+                alt={`Photo de profil de ${user?.firstName} ${user?.lastName}`}
                 className="w-8 h-8 rounded-full object-cover"
               />
               <div className="hidden md:block text-left">

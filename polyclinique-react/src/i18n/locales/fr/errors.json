@@ -1,0 +1,93 @@
+{
+  "AUTH_INVALID_CREDENTIALS": "Identifiants incorrects. Veuillez vérifier votre email et mot de passe.",
+  "AUTH_TOKEN_EXPIRED": "Votre session a expiré. Veuillez vous reconnecter.",
+  "AUTH_TOKEN_INVALID": "Session invalide. Veuillez vous reconnecter.",
+  "AUTH_UNAUTHORIZED": "Vous devez être connecté pour effectuer cette action.",
+  "AUTH_FORBIDDEN": "Vous n'avez pas les permissions nécessaires.",
+  "AUTH_ACCOUNT_LOCKED": "Votre compte a été temporairement verrouillé suite à trop de tentatives. Veuillez réessayer plus tard.",
+  "AUTH_ACCOUNT_DISABLED": "Votre compte a été désactivé. Contactez l'administrateur.",
+  "AUTH_SESSION_EXPIRED": "Votre session a expiré. Veuillez vous reconnecter.",
+  
+  "AUTH_2FA_REQUIRED": "Veuillez entrer le code de vérification à deux facteurs.",
+  "AUTH_2FA_INVALID_CODE": "Code de vérification incorrect. Veuillez réessayer.",
+  "AUTH_2FA_NOT_ENABLED": "L'authentification à deux facteurs n'est pas activée.",
+  "AUTH_2FA_ALREADY_ENABLED": "L'authentification à deux facteurs est déjà activée.",
+  "AUTH_2FA_SETUP_FAILED": "Échec de la configuration de l'authentification à deux facteurs.",
+  
+  "AUTH_INVALID_PASSWORD": "Mot de passe incorrect.",
+  "AUTH_PASSWORD_MISMATCH": "Les mots de passe ne correspondent pas.",
+  "AUTH_PASSWORD_TOO_WEAK": "Le mot de passe ne respecte pas les critères de sécurité.",
+  "AUTH_PASSWORD_RESET_EXPIRED": "Le lien de réinitialisation a expiré. Veuillez faire une nouvelle demande.",
+  "AUTH_PASSWORD_RESET_INVALID": "Lien de réinitialisation invalide.",
+  "AUTH_TOO_MANY_PASSWORD_RESET_REQUESTS": "Trop de demandes de réinitialisation. Veuillez réessayer dans {{retryAfterMinutes}} minutes.",
+  
+  "USER_NOT_FOUND": "Utilisateur non trouvé.",
+  "USER_ALREADY_EXISTS": "Un utilisateur avec cette adresse email existe déjà.",
+  "USER_EMAIL_TAKEN": "Cette adresse email est déjà utilisée.",
+  "USER_INVALID_EMAIL": "Adresse email invalide.",
+  "USER_CANNOT_DELETE_SELF": "Vous ne pouvez pas supprimer votre propre compte.",
+  "USER_CANNOT_DELETE_SUPER_ADMIN": "Impossible de supprimer un super administrateur.",
+  "USER_INACTIVE": "Ce compte utilisateur est inactif.",
+  
+  "DEPARTMENT_NOT_FOUND": "Département non trouvé.",
+  "DEPARTMENT_ALREADY_EXISTS": "Un département avec ce nom existe déjà.",
+  "DEPARTMENT_HAS_DOCTORS": "Impossible de supprimer ce département car il contient des médecins.",
+  "DEPARTMENT_INACTIVE": "Ce département est inactif.",
+  
+  "SERVICE_NOT_FOUND": "Service non trouvé.",
+  "SERVICE_ALREADY_EXISTS": "Un service avec ce nom existe déjà.",
+  "SERVICE_INACTIVE": "Ce service est inactif.",
+  
+  "DOCTOR_NOT_FOUND": "Médecin non trouvé.",
+  "DOCTOR_ALREADY_EXISTS": "Ce médecin existe déjà.",
+  "DOCTOR_INACTIVE": "Ce médecin est inactif.",
+  
+  "APPOINTMENT_NOT_FOUND": "Rendez-vous non trouvé.",
+  "APPOINTMENT_ALREADY_EXISTS": "Un rendez-vous existe déjà pour ce créneau.",
+  "APPOINTMENT_TIME_UNAVAILABLE": "Ce créneau horaire n'est plus disponible.",
+  "APPOINTMENT_CANNOT_BE_CANCELLED": "Ce rendez-vous ne peut plus être annulé.",
+  "APPOINTMENT_INVALID_STATUS": "Statut de rendez-vous invalide.",
+  "APPOINTMENT_IN_PAST": "Impossible de prendre un rendez-vous dans le passé.",
+  
+  "NEWS_NOT_FOUND": "Article non trouvé.",
+  "NEWS_ALREADY_EXISTS": "Un article avec ce titre existe déjà.",
+  "NEWS_SLUG_TAKEN": "Ce slug est déjà utilisé par un autre article.",
+  
+  "ANNOUNCEMENT_NOT_FOUND": "Annonce non trouvée.",
+  "ANNOUNCEMENT_INVALID_DATES": "Les dates de l'annonce sont invalides.",
+  
+  "PARTNER_NOT_FOUND": "Partenaire non trouvé.",
+  "PARTNER_ALREADY_EXISTS": "Ce partenaire existe déjà.",
+  "PARTNER_APPLICATION_NOT_FOUND": "Demande de partenariat non trouvée.",
+  "PARTNER_APPLICATION_ALREADY_PROCESSED": "Cette demande de partenariat a déjà été traitée.",
+  
+  "TESTIMONIAL_NOT_FOUND": "Témoignage non trouvé.",
+  
+  "GALLERY_ITEM_NOT_FOUND": "Élément de galerie non trouvé.",
+  
+  "FAQ_NOT_FOUND": "FAQ non trouvée.",
+  
+  "MESSAGE_NOT_FOUND": "Message non trouvé.",
+  "MESSAGE_ALREADY_REPLIED": "Ce message a déjà reçu une réponse.",
+  
+  "NEWSLETTER_ALREADY_SUBSCRIBED": "Vous êtes déjà inscrit à la newsletter.",
+  "NEWSLETTER_NOT_SUBSCRIBED": "Vous n'êtes pas inscrit à la newsletter.",
+  
+  "FILE_TOO_LARGE": "Le fichier est trop volumineux.",
+  "FILE_TYPE_NOT_ALLOWED": "Ce type de fichier n'est pas autorisé.",
+  "FILE_UPLOAD_FAILED": "Échec du téléchargement du fichier.",
+  "FILE_NOT_FOUND": "Fichier non trouvé.",
+  
+  "VALIDATION_FAILED": "Veuillez vérifier les informations saisies.",
+  "VALIDATION_INVALID_INPUT": "Données invalides.",
+  "VALIDATION_REQUIRED_FIELD": "Ce champ est obligatoire.",
+  
+  "RATE_LIMIT_EXCEEDED": "Trop de requêtes. Veuillez patienter.",
+  "TOO_MANY_REQUESTS": "Trop de tentatives. Veuillez patienter avant de réessayer.",
+  
+  "RESOURCE_NOT_FOUND": "Ressource non trouvée.",
+  "INTERNAL_SERVER_ERROR": "Une erreur inattendue est survenue. Veuillez réessayer.",
+  "DATABASE_ERROR": "Erreur de base de données.",
+  "NETWORK_ERROR": "Erreur de connexion. Vérifiez votre connexion internet.",
+  "SERVICE_UNAVAILABLE": "Service temporairement indisponible. Veuillez réessayer plus tard."
+}

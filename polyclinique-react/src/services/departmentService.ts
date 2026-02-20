@@ -1,9 +1,13 @@
+/**
+ * Department Service
+ * Handles all department-related API calls
+ */
 import { api } from './api';
 import { Department, DepartmentStats } from '../types';
 import { mockDepartments } from '../data/mockData';
 
-// Flag to use mock data (set to false when backend is ready)
-const USE_MOCK_DATA = true;
+// Use mock data based on environment variable
+const USE_MOCK_DATA = import.meta.env.VITE_ENABLE_MOCK_DATA === 'true';
 
 export const departmentService = {
   /**
@@ -13,8 +17,7 @@ export const departmentService = {
     if (USE_MOCK_DATA) {
       return Promise.resolve(mockDepartments);
     }
-    const response = await api.get<Department[]>('/departments');
-    return response.data.data;
+    return api.get<Department[]>('/departments');
   },
 
   /**
@@ -24,8 +27,17 @@ export const departmentService = {
     if (USE_MOCK_DATA) {
       return Promise.resolve(mockDepartments.find(d => d.id === id));
     }
-    const response = await api.get<Department>(`/departments/${id}`);
-    return response.data.data;
+    return api.get<Department>(`/departments/${id}`);
+  },
+
+  /**
+   * Get department by slug
+   */
+  async getBySlug(slug: string): Promise<Department | undefined> {
+    if (USE_MOCK_DATA) {
+      return Promise.resolve(mockDepartments.find(d => d.slug === slug));
+    }
+    return api.get<Department>(`/departments/slug/${slug}`);
   },
 
   /**
@@ -35,8 +47,7 @@ export const departmentService = {
     if (USE_MOCK_DATA) {
       return Promise.resolve(mockDepartments.slice(0, limit));
     }
-    const response = await api.get<Department[]>('/departments/featured', { limit });
-    return response.data.data;
+    return api.get<Department[]>('/departments/featured', { limit });
   },
 
   /**
@@ -49,7 +60,40 @@ export const departmentService = {
         procedures: 5000,
       });
     }
-    const response = await api.get<DepartmentStats>('/departments/stats');
-    return response.data.data;
+    return api.get<DepartmentStats>('/departments/stats');
+  },
+
+  // ===========================================
+  // Admin Operations
+  // ===========================================
+
+  /**
+   * Create a new department (Admin)
+   */
+  async create(data: Omit<Department, 'id' | 'createdAt' | 'updatedAt'>): Promise<Department> {
+    return api.post<Department>('/admin/departments', data);
+  },
+
+  /**
+   * Update a department (Admin)
+   */
+  async update(id: string, data: Partial<Department>): Promise<Department> {
+    return api.put<Department>(`/admin/departments/${id}`, data);
+  },
+
+  /**
+   * Delete a department (Admin)
+   */
+  async delete(id: string): Promise<void> {
+    await api.delete(`/admin/departments/${id}`);
+  },
+
+  /**
+   * Toggle department active status (Admin)
+   */
+  async toggleActive(id: string): Promise<Department> {
+    return api.patch<Department>(`/admin/departments/${id}/toggle-active`, {});
   },
 };
+
+export default departmentService;

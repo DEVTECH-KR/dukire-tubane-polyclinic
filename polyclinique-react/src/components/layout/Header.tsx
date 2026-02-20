@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useSettings } from '../../context';
 // LanguageSwitcher temporarily disabled
 // import { LanguageSwitcher } from '../common';
 
@@ -10,6 +11,7 @@ interface HeaderProps {
 
 const Header = ({ bannerHeight = 0 }: HeaderProps) => {
   const { t } = useTranslation('nav');
+  const { settings } = useSettings();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
@@ -62,22 +64,40 @@ const Header = ({ bannerHeight = 0 }: HeaderProps) => {
   ];
 
   return (
-    <header 
-      className={`header ${isScrolled ? 'scrolled shadow-md' : ''}`}
-      style={{ top: `${bannerHeight}px` }}
-    >
-      <div className="container mx-auto px-4">
-        <div className="flex items-center justify-between py-4">
-          {/* Logo */}
-          <Link to="/" className="flex items-center">
-            <h1 className="sitename text-xl md:text-2xl font-bold">
-              Dukire<span className="text-secondary">Tubane</span>
-            </h1>
+    <>
+      {/* Skip to main content link for accessibility */}
+      <a 
+        href="#main-content" 
+        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-secondary focus:text-white focus:rounded-lg focus:outline-none"
+      >
+        Aller au contenu principal
+      </a>
+      
+      <header 
+        className={`header ${isScrolled ? 'scrolled shadow-md' : ''}`}
+        style={{ top: `${bannerHeight}px` }}
+        role="banner"
+      >
+        <div className="container mx-auto px-4">
+          <div className="flex items-center justify-between py-4">
+            {/* Logo - Dynamic from settings */}
+            <Link to="/" className="flex items-center gap-2" aria-label="Accueil">
+            {settings?.logo ? (
+              <img 
+                src={settings.logo} 
+                alt={settings.clinicNameFr || 'Polyclinique'} 
+                className="h-10 md:h-12 w-auto object-contain"
+              />
+            ) : (
+              <h1 className="sitename text-xl md:text-2xl font-bold">
+                Dukire<span className="text-secondary">Tubane</span>
+              </h1>
+            )}
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden xl:block">
-            <ul className="flex items-center gap-6">
+          <nav className="hidden xl:block" aria-label="Navigation principale">
+            <ul className="flex items-center gap-6" role="menubar">
               {navLinks.map((item, index) => (
                 <li key={index} className="relative">
                   {item.dropdown ? (
@@ -206,6 +226,7 @@ const Header = ({ bannerHeight = 0 }: HeaderProps) => {
         )}
       </div>
     </header>
+    </>
   );
 };
 

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo, ReactNode } from 'react';
 
 /**
  * Toast Notification System
@@ -102,19 +102,20 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
     return addToast({ type: 'info', message, ...options });
   }, [addToast]);
 
+  // Memoize the context value to prevent unnecessary re-renders of consumers
+  const contextValue = useMemo(() => ({
+    toasts,
+    addToast,
+    removeToast,
+    clearAllToasts,
+    success,
+    error,
+    warning,
+    info,
+  }), [toasts, addToast, removeToast, clearAllToasts, success, error, warning, info]);
+
   return (
-    <ToastContext.Provider
-      value={{
-        toasts,
-        addToast,
-        removeToast,
-        clearAllToasts,
-        success,
-        error,
-        warning,
-        info,
-      }}
-    >
+    <ToastContext.Provider value={contextValue}>
       {children}
     </ToastContext.Provider>
   );

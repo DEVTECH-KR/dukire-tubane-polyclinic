@@ -1,10 +1,32 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { clinicInfo } from '../../data/mockData';
+import { useSettings } from '../../context/SettingsContext';
+import { usePublicStats } from '../../hooks/usePublicStats';
+
+/**
+ * Helper to format large numbers for display.
+ * e.g. 15000 -> "15K+", 50 -> "50+"
+ */
+const formatStat = (value: number, suffix = '+'): string => {
+  if (value >= 1000) {
+    const k = Math.floor(value / 1000);
+    return `${k}K${suffix}`;
+  }
+  return `${value}${suffix}`;
+};
 
 const HeroSection = () => {
   const { t } = useTranslation('home');
   const { t: tCommon } = useTranslation('common');
+  const { settings } = useSettings();
+  const { stats } = usePublicStats();
+
+  // Derive clinic name parts for styled display
+  const clinicNameFr = settings?.clinicNameFr || 'Polyclinique Dukire Tubane';
+  const nameParts = clinicNameFr.split(' ');
+  // First word (e.g. "Polyclinique") stays normal, rest gets colored
+  const firstWord = nameParts[0] || '';
+  const restWords = nameParts.slice(1).join(' ');
 
   return (
     <section className="hero relative pt-32 pb-20 overflow-hidden">
@@ -14,8 +36,8 @@ const HeroSection = () => {
           <div className="relative order-2 lg:order-1" data-aos="fade-right" data-aos-delay="100">
             <div className="relative">
               <img
-                src="/assets/img/health/staff-8.webp"
-                alt={tCommon('clinicName')}
+                src={settings?.sectionImages?.heroMain || '/assets/img/health/staff-8.webp'}
+                alt={settings?.clinicNameFr || tCommon('clinicName')}
                 className="w-full rounded-2xl shadow-xl"
               />
               {/* Emergency Card */}
@@ -29,7 +51,7 @@ const HeroSection = () => {
                 </div>
                 <div>
                   <span className="text-xs text-gray-500 block">{t('hero.emergency')} 24/7</span>
-                  <span className="font-bold text-primary">{clinicInfo.emergencyPhone}</span>
+                  <span className="font-bold text-primary">{settings?.contact?.emergencyPhone || '+257 61 24 90 34'}</span>
                 </div>
               </div>
               {/* Stats Card */}
@@ -40,11 +62,11 @@ const HeroSection = () => {
               >
                 <div className="flex gap-6">
                   <div className="text-center">
-                    <span className="text-2xl font-bold text-secondary block">15K+</span>
+                    <span className="text-2xl font-bold text-secondary block">{formatStat(stats.patients)}</span>
                     <span className="text-xs text-gray-500">{t('stats.patients')}</span>
                   </div>
                   <div className="text-center">
-                    <span className="text-2xl font-bold text-secondary block">98%</span>
+                    <span className="text-2xl font-bold text-secondary block">{stats.satisfaction}%</span>
                     <span className="text-xs text-gray-500">Satisfaction</span>
                   </div>
                 </div>
@@ -55,11 +77,11 @@ const HeroSection = () => {
           {/* Hero Content */}
           <div className="order-1 lg:order-2" data-aos="fade-left" data-aos-delay="200">
             <div className="mb-4">
-              <span className="hero-badge">{tCommon('clinicSlogan')}</span>
+              <span className="hero-badge">{settings?.taglineFr || tCommon('clinicSlogan')}</span>
             </div>
 
             <h1 className="hero-title">
-              Polyclinique <span className="text-secondary">Dukire Tubane</span>
+              {firstWord} <span className="text-secondary">{restWords}</span>
             </h1>
 
             <p className="hero-description">
@@ -73,7 +95,7 @@ const HeroSection = () => {
                   <i className="bi bi-award text-secondary text-xl"></i>
                 </div>
                 <div>
-                  <span className="font-bold text-primary block">13+</span>
+                  <span className="font-bold text-primary block">{formatStat(stats.departments)}</span>
                   <span className="text-sm text-gray-500">{t('departments.subtitle', { ns: 'home' }).replace('Nos ', '')}</span>
                 </div>
               </div>
@@ -82,7 +104,7 @@ const HeroSection = () => {
                   <i className="bi bi-people text-secondary text-xl"></i>
                 </div>
                 <div>
-                  <span className="font-bold text-primary block">50+</span>
+                  <span className="font-bold text-primary block">{formatStat(stats.doctors)}</span>
                   <span className="text-sm text-gray-500">{t('doctors.subtitle').replace('Notre ', '')}</span>
                 </div>
               </div>
@@ -112,23 +134,25 @@ const HeroSection = () => {
             {/* Quick Actions */}
             <div className="flex flex-wrap gap-4">
               <a
-                href={`tel:${clinicInfo.phone[0]}`}
+                href={`tel:${settings?.contact?.phone || ''}`}
                 className="flex items-center gap-2 text-gray-600 hover:text-secondary transition-colors"
               >
                 <i className="bi bi-telephone"></i>
                 <span>{tCommon('phone')}</span>
               </a>
+              {settings?.social?.whatsapp && (
+                <a
+                  href={`https://wa.me/${settings.social.whatsapp.replace(/\D/g, '')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 text-gray-600 hover:text-secondary transition-colors"
+                >
+                  <i className="bi bi-whatsapp"></i>
+                  <span>WhatsApp</span>
+                </a>
+              )}
               <a
-                href={`https://wa.me/${clinicInfo.socialLinks.whatsapp?.replace(/\D/g, '')}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2 text-gray-600 hover:text-secondary transition-colors"
-              >
-                <i className="bi bi-whatsapp"></i>
-                <span>WhatsApp</span>
-              </a>
-              <a
-                href={`mailto:${clinicInfo.email[0]}`}
+                href={`mailto:${settings?.contact?.email || ''}`}
                 className="flex items-center gap-2 text-gray-600 hover:text-secondary transition-colors"
               >
                 <i className="bi bi-envelope"></i>

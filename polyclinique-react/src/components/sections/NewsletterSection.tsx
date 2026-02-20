@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { contactService } from '../../services';
 
 /**
  * Newsletter Section Component
  * Displays a newsletter subscription form for visitors
- * Ready for backend integration
+ * Connected to the backend API
  */
 const NewsletterSection = () => {
   const [email, setEmail] = useState('');
@@ -32,24 +33,25 @@ const NewsletterSection = () => {
     setErrorMessage('');
 
     try {
-      // Simulate API call - Replace with actual API endpoint
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // Call the real API
+      const response = await contactService.subscribeNewsletter(email.trim(), name.trim() || undefined);
       
-      // TODO: Replace with actual API call
-      // await api.post('/newsletter/subscribe', { email, name });
-      
-      // Newsletter subscription logged for development
-      // In production, this will be handled by the API
-      
-      setStatus('success');
-      setEmail('');
-      setName('');
-      
-      // Reset success message after 5 seconds
-      setTimeout(() => setStatus('idle'), 5000);
-    } catch (error) {
+      if (response.success || response.message) {
+        setStatus('success');
+        setEmail('');
+        setName('');
+        
+        // Reset success message after 5 seconds
+        setTimeout(() => setStatus('idle'), 5000);
+      }
+    } catch (error: unknown) {
       setStatus('error');
-      setErrorMessage('Une erreur est survenue. Veuillez réessayer.');
+      // Extract error message if available
+      if (error && typeof error === 'object' && 'message' in error) {
+        setErrorMessage((error as { message: string }).message);
+      } else {
+        setErrorMessage('Une erreur est survenue. Veuillez réessayer.');
+      }
     }
   };
 

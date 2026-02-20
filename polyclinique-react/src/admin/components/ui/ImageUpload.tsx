@@ -207,7 +207,7 @@ const ImageUpload = ({
         {hasImages ? (
           <div className="space-y-4">
             {/* Preview Grid */}
-            <div className={`grid gap-4 ${multiple ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4' : 'grid-cols-1'}`}>
+            <div className={`grid gap-3 sm:gap-4 ${multiple ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-1'}`}>
               {allPreviews.map((preview, index) => (
                 <div key={index} className="relative group aspect-square">
                   <img

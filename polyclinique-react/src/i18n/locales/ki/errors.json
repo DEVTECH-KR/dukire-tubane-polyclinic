@@ -1,0 +1,93 @@
+{
+  "AUTH_INVALID_CREDENTIALS": "Amakuru y'iyinjira si yo. Raba neza imeri n'ijambo ry'ibanga.",
+  "AUTH_TOKEN_EXPIRED": "Igihe cawe carangiye. Subira winjire.",
+  "AUTH_TOKEN_INVALID": "Umurongo si wo. Subira winjire.",
+  "AUTH_UNAUTHORIZED": "Utegerezwa kwinjira kugira ukore iki gikorwa.",
+  "AUTH_FORBIDDEN": "Ntufise uburenganzira bukenewe.",
+  "AUTH_ACCOUNT_LOCKED": "Konti yawe yarafunzwe gato kubera ibigeragezo vyinshi. Ongera ugerageze nyuma.",
+  "AUTH_ACCOUNT_DISABLED": "Konti yawe yarahagaritswe. Vugana n'umuyobozi.",
+  "AUTH_SESSION_EXPIRED": "Igihe cawe carangiye. Subira winjire.",
+  
+  "AUTH_2FA_REQUIRED": "Andika kode y'isuzuma rya kabiri.",
+  "AUTH_2FA_INVALID_CODE": "Kode y'isuzuma si yo. Ongera ugerageze.",
+  "AUTH_2FA_NOT_ENABLED": "Isuzuma rya kabiri ntiryatanguye.",
+  "AUTH_2FA_ALREADY_ENABLED": "Isuzuma rya kabiri ryaramaze gutangura.",
+  "AUTH_2FA_SETUP_FAILED": "Gushiraho isuzuma rya kabiri ntibyakunze.",
+  
+  "AUTH_INVALID_PASSWORD": "Ijambo ry'ibanga si ryo.",
+  "AUTH_PASSWORD_MISMATCH": "Amagambo y'ibanga ntabanguka.",
+  "AUTH_PASSWORD_TOO_WEAK": "Ijambo ry'ibanga ntirikwije.",
+  "AUTH_PASSWORD_RESET_EXPIRED": "Umurongo wo guhindura warangiye. Saba uwundi.",
+  "AUTH_PASSWORD_RESET_INVALID": "Umurongo wo guhindura si wo.",
+  "AUTH_TOO_MANY_PASSWORD_RESET_REQUESTS": "Wasavye kenshi cane. Subira ugerageze mu minota {{retryAfterMinutes}}.",
+  
+  "USER_NOT_FOUND": "Umukoresha ntabonetse.",
+  "USER_ALREADY_EXISTS": "Umukoresha afise iyi meri arabaho.",
+  "USER_EMAIL_TAKEN": "Iyi meri iramaze gukoreshwa.",
+  "USER_INVALID_EMAIL": "Imeri si yo.",
+  "USER_CANNOT_DELETE_SELF": "Ntushobora gusiba konti yawe.",
+  "USER_CANNOT_DELETE_SUPER_ADMIN": "Ntibashobora gusiba umuyobozi mukuru.",
+  "USER_INACTIVE": "Iyi konti ntiyakora.",
+  
+  "DEPARTMENT_NOT_FOUND": "Ishami ntiryabonetse.",
+  "DEPARTMENT_ALREADY_EXISTS": "Ishami rifise iri zina rirabaho.",
+  "DEPARTMENT_HAS_DOCTORS": "Ntibishoboka gusiba iri shami kuko rifise abaganga.",
+  "DEPARTMENT_INACTIVE": "Iri shami ntirikora.",
+  
+  "SERVICE_NOT_FOUND": "Serivisi ntiyabonetse.",
+  "SERVICE_ALREADY_EXISTS": "Serivisi ifise iri zina irabaho.",
+  "SERVICE_INACTIVE": "Iyi serivisi ntikora.",
+  
+  "DOCTOR_NOT_FOUND": "Umuganga ntabonetse.",
+  "DOCTOR_ALREADY_EXISTS": "Uyu muganga arabaho.",
+  "DOCTOR_INACTIVE": "Uyu muganga ntakora.",
+  
+  "APPOINTMENT_NOT_FOUND": "Igihe co guhura ntiryabonetse.",
+  "APPOINTMENT_ALREADY_EXISTS": "Igihe co guhura kirabaho kuri iki gihe.",
+  "APPOINTMENT_TIME_UNAVAILABLE": "Iki gihe ntikiboneka.",
+  "APPOINTMENT_CANNOT_BE_CANCELLED": "Iki gihe co guhura ntikishobora guhagarikwa.",
+  "APPOINTMENT_INVALID_STATUS": "Ubwoko bw'igihe co guhura si bwo.",
+  "APPOINTMENT_IN_PAST": "Ntushobora gufata igihe co guhura mu bihe byahise.",
+  
+  "NEWS_NOT_FOUND": "Inkuru ntiyabonetse.",
+  "NEWS_ALREADY_EXISTS": "Inkuru ifise iri zina irabaho.",
+  "NEWS_SLUG_TAKEN": "Uyu mutwe uramaze gukoreshwa n'iyindi nkuru.",
+  
+  "ANNOUNCEMENT_NOT_FOUND": "Itangazo ntiryabonetse.",
+  "ANNOUNCEMENT_INVALID_DATES": "Amatariki y'itangazo si yo.",
+  
+  "PARTNER_NOT_FOUND": "Umufatanyabikorwa ntabonetse.",
+  "PARTNER_ALREADY_EXISTS": "Uyu mufatanyabikorwa arabaho.",
+  "PARTNER_APPLICATION_NOT_FOUND": "Icifuzo c'ubufatanye ntiryabonetse.",
+  "PARTNER_APPLICATION_ALREADY_PROCESSED": "Iki cifuzo c'ubufatanye caramaze gukemurwa.",
+  
+  "TESTIMONIAL_NOT_FOUND": "Icabona ntiryabonetse.",
+  
+  "GALLERY_ITEM_NOT_FOUND": "Ifoto ntiryabonetse.",
+  
+  "FAQ_NOT_FOUND": "Ikibazo ntiryabonetse.",
+  
+  "MESSAGE_NOT_FOUND": "Ubutumwa ntiryabonetse.",
+  "MESSAGE_ALREADY_REPLIED": "Ubu butumwa bwaramaze gusubizwa.",
+  
+  "NEWSLETTER_ALREADY_SUBSCRIBED": "Uramaze kwiyandikisha ku makuru.",
+  "NEWSLETTER_NOT_SUBSCRIBED": "Ntiwiyandikishije ku makuru.",
+  
+  "FILE_TOO_LARGE": "Idosiye nini cane.",
+  "FILE_TYPE_NOT_ALLOWED": "Ubwoko bw'idosiye ntiburemerewe.",
+  "FILE_UPLOAD_FAILED": "Kohereza idosiye ntibyakunze.",
+  "FILE_NOT_FOUND": "Idosiye ntiyabonetse.",
+  
+  "VALIDATION_FAILED": "Raba neza amakuru wanditse.",
+  "VALIDATION_INVALID_INPUT": "Amakuru si yo.",
+  "VALIDATION_REQUIRED_FIELD": "Iki gice kirakenewe.",
+  
+  "RATE_LIMIT_EXCEEDED": "Ivyifuzo vyinshi cane. Tegereza.",
+  "TOO_MANY_REQUESTS": "Ibigeragezo vyinshi cane. Tegereza mbere yo kongera.",
+  
+  "RESOURCE_NOT_FOUND": "Ntihabonetse.",
+  "INTERNAL_SERVER_ERROR": "Habaye ikosa ritari riteganywa. Ongera ugerageze.",
+  "DATABASE_ERROR": "Ikosa ry'amakuru.",
+  "NETWORK_ERROR": "Ikosa ry'iyungana. Raba neza internet yawe.",
+  "SERVICE_UNAVAILABLE": "Serivisi ntiboneka gato. Ongera ugerageze nyuma."
+}

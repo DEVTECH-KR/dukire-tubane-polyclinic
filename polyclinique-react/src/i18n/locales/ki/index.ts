@@ -13,6 +13,7 @@ import { appointment } from './appointment';
 import { news } from './news';
 import { partners } from './partners';
 import { footer } from './footer';
+import errors from './errors.json';
 
 export const kiTranslations = {
   common,
@@ -27,4 +28,5 @@ export const kiTranslations = {
   news,
   partners,
   footer,
+  errors,
 };

@@ -1069,8 +1069,7 @@ export const mockAnnouncements: Announcement[] = [
     dismissible: true,
     link: {
       url: '/news/campagne-vaccination-janvier-2026',
-      labelFr: 'En savoir plus',
-      labelEn: 'Learn more',
+      text: 'En savoir plus',
     },
   },
   {
@@ -1085,7 +1084,7 @@ export const mockAnnouncements: Announcement[] = [
     dismissible: true,
     link: {
       url: '/news/nouveau-service-echographie-3d',
-      labelFr: 'Découvrir',
+      text: 'Découvrir',
     },
   },
 ];

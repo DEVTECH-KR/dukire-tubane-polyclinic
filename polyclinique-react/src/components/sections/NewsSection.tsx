@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { newsService } from '../../services';
 import { NewsArticle, NewsCategory } from '../../types';
+import { truncateText } from '../../utils/textUtils';
 
 const NewsSection = () => {
   const [articles, setArticles] = useState<NewsArticle[]>([]);
@@ -14,9 +15,10 @@ const NewsSection = () => {
   const loadArticles = async () => {
     try {
       const data = await newsService.getLatestArticles(3);
-      setArticles(data);
+      setArticles(data || []);
     } catch (error) {
       console.error('Error loading articles:', error);
+      setArticles([]);
     } finally {
       setLoading(false);
     }
@@ -110,10 +112,12 @@ const NewsSection = () => {
                   </span>
 
                   {/* Date */}
-                  <div className="absolute bottom-4 left-4 flex items-center gap-2 text-white text-sm">
-                    <i className="bi bi-calendar3"></i>
-                    <span>{formatDate(article.publishedAt)}</span>
-                  </div>
+                  {article.publishedAt && (
+                    <div className="absolute bottom-4 left-4 flex items-center gap-2 text-white text-sm">
+                      <i className="bi bi-calendar3"></i>
+                      <span>{formatDate(article.publishedAt)}</span>
+                    </div>
+                  )}
                 </div>
               </Link>
 
@@ -124,13 +128,13 @@ const NewsSection = () => {
                   </h3>
                 </Link>
                 <p className="text-gray-600 text-sm line-clamp-3 mb-4">
-                  {article.excerptFr}
+                  {truncateText(article.contentFr, 150)}
                 </p>
 
                 {/* Author & Read Time */}
                 <div className="flex items-center justify-between pt-4 border-t border-gray-100">
                   <div className="flex items-center gap-2">
-                    {article.author.avatar ? (
+                    {article.author?.avatar ? (
                       <img
                         src={article.author.avatar}
                         alt={article.author.name}
@@ -141,7 +145,7 @@ const NewsSection = () => {
                         <i className="bi bi-person text-secondary text-sm"></i>
                       </div>
                     )}
-                    <span className="text-sm text-gray-600">{article.author.name}</span>
+                    <span className="text-sm text-gray-600">{article.author?.name || 'Équipe Polyclinique'}</span>
                   </div>
                   <span className="text-xs text-gray-500">
                     <i className="bi bi-clock mr-1"></i>

@@ -8,10 +8,12 @@ export interface AdminUser {
   email: string;
   firstName: string;
   lastName: string;
+  phone?: string;
   avatar?: string;
   role: AdminRole;
   permissions: Permission[];
   isActive: boolean;
+  twoFactorEnabled?: boolean;
   lastLogin?: string;
   createdAt: string;
   updatedAt: string;
@@ -20,23 +22,110 @@ export interface AdminUser {
 export type AdminRole = 'super_admin' | 'admin' | 'manager' | 'editor' | 'viewer';
 
 export type Permission =
+  // Dashboard
   | 'dashboard.view'
+  // Users
   | 'users.view' | 'users.create' | 'users.edit' | 'users.delete'
+  // Doctors
   | 'doctors.view' | 'doctors.create' | 'doctors.edit' | 'doctors.delete'
+  // Services
+  | 'services.view' | 'services.create' | 'services.edit' | 'services.delete'
+  // Appointments
   | 'appointments.view' | 'appointments.create' | 'appointments.edit' | 'appointments.delete'
+  // Messages
+  | 'messages.view' | 'messages.reply' | 'messages.delete'
+  // News
   | 'news.view' | 'news.create' | 'news.edit' | 'news.delete'
+  // Partners
   | 'partners.view' | 'partners.create' | 'partners.edit' | 'partners.delete'
+  // Gallery
   | 'gallery.view' | 'gallery.create' | 'gallery.edit' | 'gallery.delete'
+  // Testimonials
   | 'testimonials.view' | 'testimonials.create' | 'testimonials.edit' | 'testimonials.delete'
+  // Newsletter
+  | 'newsletter.view' | 'newsletter.send' | 'newsletter.manage'
+  // FAQ
+  | 'faq.view' | 'faq.create' | 'faq.edit' | 'faq.delete'
+  // Announcements
+  | 'announcements.view' | 'announcements.create' | 'announcements.edit' | 'announcements.delete'
+  // Settings & System
   | 'settings.view' | 'settings.edit'
   | 'system.view' | 'system.manage';
 
+/**
+ * Role-Permission mapping for easier management
+ */
 export interface RolePermissions {
   role: AdminRole;
   label: string;
   description: string;
   permissions: Permission[];
 }
+
+/**
+ * Default permissions for each role
+ * Super Admin has all permissions (handled in code, not listed here)
+ */
+export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, Permission[]> = {
+  super_admin: [], // Has all permissions - handled in hasPermission logic
+  admin: [
+    'dashboard.view',
+    'users.view', 'users.create', 'users.edit',
+    'doctors.view', 'doctors.create', 'doctors.edit', 'doctors.delete',
+    'services.view', 'services.create', 'services.edit', 'services.delete',
+    'appointments.view', 'appointments.create', 'appointments.edit', 'appointments.delete',
+    'messages.view', 'messages.reply', 'messages.delete',
+    'news.view', 'news.create', 'news.edit', 'news.delete',
+    'partners.view', 'partners.create', 'partners.edit', 'partners.delete',
+    'gallery.view', 'gallery.create', 'gallery.edit', 'gallery.delete',
+    'testimonials.view', 'testimonials.create', 'testimonials.edit', 'testimonials.delete',
+    'newsletter.view', 'newsletter.send', 'newsletter.manage',
+    'faq.view', 'faq.create', 'faq.edit', 'faq.delete',
+    'announcements.view', 'announcements.create', 'announcements.edit', 'announcements.delete',
+    'settings.view', 'settings.edit',
+    'system.view',
+  ],
+  manager: [
+    'dashboard.view',
+    'doctors.view', 'doctors.create', 'doctors.edit',
+    'services.view', 'services.create', 'services.edit',
+    'appointments.view', 'appointments.create', 'appointments.edit', 'appointments.delete',
+    'messages.view', 'messages.reply',
+    'news.view', 'news.create', 'news.edit',
+    'partners.view',
+    'gallery.view', 'gallery.create', 'gallery.edit',
+    'testimonials.view', 'testimonials.create', 'testimonials.edit',
+    'newsletter.view', 'newsletter.send',
+    'faq.view', 'faq.create', 'faq.edit',
+    'announcements.view', 'announcements.create', 'announcements.edit',
+  ],
+  editor: [
+    'dashboard.view',
+    'doctors.view',
+    'services.view',
+    'appointments.view',
+    'messages.view',
+    'news.view', 'news.create', 'news.edit',
+    'partners.view',
+    'gallery.view', 'gallery.create', 'gallery.edit',
+    'testimonials.view', 'testimonials.create', 'testimonials.edit',
+    'faq.view', 'faq.create', 'faq.edit',
+    'announcements.view', 'announcements.create', 'announcements.edit',
+  ],
+  viewer: [
+    'dashboard.view',
+    'doctors.view',
+    'services.view',
+    'appointments.view',
+    'messages.view',
+    'news.view',
+    'partners.view',
+    'gallery.view',
+    'testimonials.view',
+    'faq.view',
+    'announcements.view',
+  ],
+};
 
 // Dashboard Stats
 export interface DashboardStats {
@@ -180,6 +269,10 @@ export interface TableColumn<T> {
   sortable?: boolean;
   render?: (value: unknown, row: T) => React.ReactNode;
   width?: string;
+  /** Hide this column on mobile screens (< 640px) */
+  hideOnMobile?: boolean;
+  /** Hide this column on tablet screens (< 1024px) */
+  hideOnTablet?: boolean;
 }
 
 export interface PaginationInfo {

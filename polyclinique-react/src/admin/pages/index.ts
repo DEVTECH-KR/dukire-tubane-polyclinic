@@ -9,6 +9,7 @@ export { default as TwoFactorSetupPage } from './TwoFactorSetupPage';
 export { default as TwoFactorVerifyPage } from './TwoFactorVerifyPage';
 export { default as ProfilePage } from './ProfilePage';
 export { default as NotificationsPage } from './NotificationsPage';
+export { default as AccessDeniedPage } from './AccessDeniedPage';
 
 // User Management
 export { default as UsersManagementPage } from './UsersManagementPage';
@@ -18,6 +19,7 @@ export { default as AppointmentRequestsPage } from './AppointmentRequestsPage';
 export { default as ContactMessagesPage } from './ContactMessagesPage';
 
 // Public Information Management
+export { default as DepartmentsManagementPage } from './DepartmentsManagementPage';
 export { default as ServicesManagementPage } from './ServicesManagementPage';
 export { default as DoctorsManagementPage } from './DoctorsManagementPage';
 export { default as TestimonialsManagementPage } from './TestimonialsManagementPage';

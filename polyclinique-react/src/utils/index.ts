@@ -5,3 +5,5 @@
 
 export * from './validation';
 export * from './sanitize';
+export * from './errorHandler';
+export * from './textUtils';

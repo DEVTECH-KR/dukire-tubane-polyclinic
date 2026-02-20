@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { TableColumn, SortConfig, PaginationInfo } from '../../../types/admin';
 
 interface DataTableProps<T> {
@@ -20,6 +20,10 @@ interface DataTableProps<T> {
   filters?: React.ReactNode;
 }
 
+// Breakpoints matching Tailwind: sm=640, lg=1024
+const SM_BREAKPOINT = 640;
+const LG_BREAKPOINT = 1024;
+
 function DataTable<T extends object>({
   data,
   columns,
@@ -40,19 +44,42 @@ function DataTable<T extends object>({
 }: DataTableProps<T>) {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortConfig, setSortConfig] = useState<SortConfig | null>(null);
+  const [windowWidth, setWindowWidth] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1024
+  );
 
-  // Filter data based on search
+  // Track window width for responsive column filtering
+  useEffect(() => {
+    const handleResize = () => setWindowWidth(window.innerWidth);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // Filter columns based on screen size — removes them from the DOM entirely
+  const visibleColumns = useMemo(() => {
+    return columns.filter((col) => {
+      if (col.hideOnMobile && windowWidth < SM_BREAKPOINT) return false;
+      if (col.hideOnTablet && windowWidth < LG_BREAKPOINT) return false;
+      return true;
+    });
+  }, [columns, windowWidth]);
+
+  // Filter data based on search - searches ALL properties, not just visible columns
   const filteredData = useMemo(() => {
     if (!searchQuery) return data;
     
+    const query = searchQuery.toLowerCase();
+    
     return data.filter(row => {
-      return columns.some(col => {
-        const value = row[col.key as keyof T];
+      return Object.values(row).some(value => {
         if (value === null || value === undefined) return false;
-        return String(value).toLowerCase().includes(searchQuery.toLowerCase());
+        if (typeof value === 'object') {
+          return JSON.stringify(value).toLowerCase().includes(query);
+        }
+        return String(value).toLowerCase().includes(query);
       });
     });
-  }, [data, searchQuery, columns]);
+  }, [data, searchQuery]);
 
   // Sort data
   const sortedData = useMemo(() => {
@@ -106,8 +133,10 @@ function DataTable<T extends object>({
     }
   };
 
+  const totalColSpan = visibleColumns.length + (onSelectionChange ? 1 : 0) + (actions ? 1 : 0);
+
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden">
+    <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden w-full max-w-full">
       {/* Header */}
       {(title || searchable || filters || bulkActions) && (
         <div className="p-4 border-b border-gray-100 dark:border-gray-800">
@@ -144,33 +173,35 @@ function DataTable<T extends object>({
       )}
 
       {/* Table */}
-      <div className="overflow-x-auto">
-        <table className="w-full">
+      <div className="overflow-x-auto max-w-full">
+        <table className="w-full table-auto">
           <thead className="bg-gray-50 dark:bg-gray-800">
             <tr>
               {onSelectionChange && (
-                <th className="px-4 py-3 w-12">
+                <th className="px-3 sm:px-4 py-3 w-12">
                   <input
                     type="checkbox"
                     checked={sortedData.length > 0 && selectedRows.length === sortedData.length}
                     onChange={toggleSelectAll}
                     className="w-4 h-4 rounded border-gray-300 text-secondary focus:ring-secondary"
+                    aria-label="Sélectionner tout"
                   />
                 </th>
               )}
-              {columns.map((col) => (
+              {visibleColumns.map((col) => (
                 <th
                   key={String(col.key)}
-                  className={`px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider ${
+                  className={`px-3 sm:px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap ${
                     col.sortable ? 'cursor-pointer hover:text-gray-900 dark:hover:text-white' : ''
                   }`}
                   style={{ width: col.width }}
                   onClick={() => col.sortable && handleSort(String(col.key))}
+                  aria-sort={sortConfig?.key === col.key ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : undefined}
                 >
                   <div className="flex items-center gap-1">
                     {col.label}
                     {col.sortable && (
-                      <span className="text-gray-400">
+                      <span className="text-gray-400" aria-hidden="true">
                         {sortConfig?.key === col.key ? (
                           <i className={`bi bi-chevron-${sortConfig.direction === 'asc' ? 'up' : 'down'}`}></i>
                         ) : (
@@ -181,20 +212,20 @@ function DataTable<T extends object>({
                   </div>
                 </th>
               ))}
-              {actions && <th className="px-4 py-3 w-24"></th>}
+              {actions && <th className="px-3 sm:px-4 py-3 w-16 sm:w-24"><span className="sr-only">Actions</span></th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
             {loading ? (
               <tr>
-                <td colSpan={columns.length + (onSelectionChange ? 1 : 0) + (actions ? 1 : 0)} className="px-4 py-12 text-center">
+                <td colSpan={totalColSpan} className="px-4 py-12 text-center">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-secondary mx-auto"></div>
                   <p className="mt-2 text-sm text-gray-500">Chargement...</p>
                 </td>
               </tr>
             ) : sortedData.length === 0 ? (
               <tr>
-                <td colSpan={columns.length + (onSelectionChange ? 1 : 0) + (actions ? 1 : 0)} className="px-4 py-12 text-center text-gray-500">
+                <td colSpan={totalColSpan} className="px-4 py-12 text-center text-gray-500">
                   <i className="bi bi-inbox text-4xl mb-2 block"></i>
                   <p>{emptyMessage}</p>
                 </td>
@@ -209,7 +240,7 @@ function DataTable<T extends object>({
                   onClick={() => onRowClick?.(row)}
                 >
                   {onSelectionChange && (
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-3 sm:px-4 py-2 sm:py-3" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={isSelected(row)}
@@ -218,8 +249,11 @@ function DataTable<T extends object>({
                       />
                     </td>
                   )}
-                  {columns.map((col) => (
-                    <td key={String(col.key)} className="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
+                  {visibleColumns.map((col) => (
+                    <td 
+                      key={String(col.key)} 
+                      className="px-3 sm:px-4 py-2 sm:py-3 text-sm text-gray-700 dark:text-gray-300"
+                    >
                       {col.render 
                         ? col.render(row[col.key as keyof T], row)
                         : String(row[col.key as keyof T] ?? '-')
@@ -227,7 +261,7 @@ function DataTable<T extends object>({
                     </td>
                   ))}
                   {actions && (
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-3 sm:px-4 py-2 sm:py-3" onClick={(e) => e.stopPropagation()}>
                       {actions(row)}
                     </td>
                   )}

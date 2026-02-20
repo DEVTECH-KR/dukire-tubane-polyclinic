@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAdmin } from '../context';
+import { useSettings } from '../../context';
 import { validateEmail, validateRequired, validateMinLength } from '../../utils/validation';
 import { sanitizeEmail } from '../../utils/sanitize';
+import { useApiError } from '../../hooks/useApiError';
 
 /**
  * LoginPage Component
  * Professional, secure login page with proper validation
- * Backend-ready: prepared for API integration
+ * Integrated with backend API and toast notifications
  */
 
 interface FormErrors {
@@ -17,16 +19,16 @@ interface FormErrors {
 
 const LoginPage = () => {
   const { login, isLoading } = useAdmin();
+  const { settings } = useSettings();
   const navigate = useNavigate();
   const location = useLocation();
+  const { showError, showSuccess, showWarning } = useApiError({ redirectOnAuthError: false });
   
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
-  const [apiError, setApiError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [successMessage, setSuccessMessage] = useState('');
   const [loginAttempts, setLoginAttempts] = useState(0);
   const [isLocked, setIsLocked] = useState(false);
   const [lockTimer, setLockTimer] = useState(0);
@@ -34,11 +36,11 @@ const LoginPage = () => {
   // Check for success message from password reset
   useEffect(() => {
     if (location.state?.message) {
-      setSuccessMessage(location.state.message);
+      showSuccess(location.state.message);
       // Clear the state
       window.history.replaceState({}, document.title);
     }
-  }, [location.state]);
+  }, [location.state, showSuccess]);
 
   // Lockout timer
   useEffect(() => {
@@ -89,11 +91,9 @@ const LoginPage = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setApiError('');
-    setSuccessMessage('');
 
     if (isLocked) {
-      setApiError(`Trop de tentatives. Réessayez dans ${lockTimer} secondes.`);
+      showWarning(`Trop de tentatives. Réessayez dans ${lockTimer} secondes.`);
       return;
     }
 
@@ -105,34 +105,77 @@ const LoginPage = () => {
     const cleanEmail = sanitizeEmail(email);
 
     try {
-      // const success = await login(cleanEmail, password);
-      const success = await login("admin@dukiretubane.bi", "admin123");
+      // Pass rememberMe to login function
+      const result = await login(cleanEmail, password, rememberMe);
       
-      if (success) {
-        // TODO: Check if 2FA is enabled
-        // if (user.twoFactorEnabled) {
-        //   navigate('/admin/2fa-verify', { state: { pendingAuth: true, email: cleanEmail } });
-        //   return;
-        // }
+      if (result.success) {
+        // Check if 2FA is required
+        if (result.requires2FA && result.pendingToken) {
+          navigate('/admin/2fa-verify', { 
+            state: { 
+              pendingToken: result.pendingToken, 
+              email: cleanEmail,
+              rememberMe, // Pass rememberMe for 2FA completion
+            } 
+          });
+          return;
+        }
         
+        // Login successful, show success toast and redirect to admin
+        showSuccess('Connexion réussie. Bienvenue!');
         navigate('/admin');
       } else {
-        // Increment login attempts
-        const newAttempts = loginAttempts + 1;
-        setLoginAttempts(newAttempts);
+        // Show error from API - prioritize backend error messages
+        const errorMsg = result.error || 'Identifiants incorrects.';
         
-        // Lock after 5 failed attempts
-        if (newAttempts >= 5) {
+        // Check if the error indicates account is locked by the backend
+        const isBackendLocked = errorMsg.toLowerCase().includes('verrouillé') || 
+                                errorMsg.toLowerCase().includes('locked');
+        
+        if (isBackendLocked) {
+          // Backend says account is locked - show the backend message
           setIsLocked(true);
-          setLockTimer(30); // 30 second lockout
-          setApiError('Trop de tentatives de connexion. Compte temporairement verrouillé.');
+          setLockTimer(60); // Show as locked for a while
+          setLoginAttempts(5); // Max attempts reached
+          showError(errorMsg, 'Compte verrouillé');
         } else {
-          // Generic error message - don't reveal if email exists
-          setApiError(`Identifiants incorrects. ${5 - newAttempts} tentative${5 - newAttempts > 1 ? 's' : ''} restante${5 - newAttempts > 1 ? 's' : ''}.`);
+          // Use remaining attempts from backend if available
+          const remaining = result.remainingAttempts;
+          
+          if (remaining !== undefined) {
+            // Backend provided remaining attempts
+            const usedAttempts = 5 - remaining;
+            setLoginAttempts(usedAttempts);
+            
+            if (remaining === 0) {
+              // Next attempt will lock the account
+              setIsLocked(true);
+              setLockTimer(60);
+              showError('Trop de tentatives de connexion. Veuillez patienter.', 'Compte temporairement verrouillé');
+            } else {
+              // Show error with remaining attempts from backend
+              const attemptsInfo = ` (${remaining} tentative${remaining > 1 ? 's' : ''} restante${remaining > 1 ? 's' : ''})`;
+              showError(errorMsg + attemptsInfo, 'Erreur de connexion');
+            }
+          } else {
+            // Fallback to frontend tracking if backend doesn't provide attempts
+            const newAttempts = loginAttempts + 1;
+            setLoginAttempts(newAttempts);
+            
+            if (newAttempts >= 5) {
+              setIsLocked(true);
+              setLockTimer(30);
+              showError('Trop de tentatives de connexion. Veuillez patienter.', 'Compte temporairement verrouillé');
+            } else {
+              const attemptsInfo = ` (${5 - newAttempts} tentative${5 - newAttempts > 1 ? 's' : ''} restante${5 - newAttempts > 1 ? 's' : ''})`;
+              showError(errorMsg + attemptsInfo, 'Erreur de connexion');
+            }
+          }
         }
       }
-    } catch {
-      setApiError('Une erreur est survenue. Veuillez réessayer.');
+    } catch (error) {
+      console.error('Login error:', error);
+      showError('Une erreur est survenue. Veuillez réessayer.', 'Erreur');
     }
   };
 
@@ -141,14 +184,39 @@ const LoginPage = () => {
       {/* Left Side - Form */}
       <div className="flex-1 flex items-center justify-center p-8 bg-white dark:bg-gray-900">
         <div className="w-full max-w-md">
-          {/* Logo */}
+          {/* Logo - Dynamic from settings */}
           <div className="text-center mb-8">
             <Link to="/" className="inline-block">
-              <div className="w-16 h-16 bg-gradient-to-br from-primary to-secondary rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
+              {settings?.logo ? (
+                <img 
+                  src={settings.logo} 
+                  alt={settings.clinicNameFr || 'DukireTubane'} 
+                  className="h-16 w-auto mx-auto mb-4 object-contain"
+                  onError={(e) => {
+                    // Fallback to icon if image fails to load
+                    (e.target as HTMLImageElement).style.display = 'none';
+                    const fallback = document.getElementById('logo-fallback');
+                    if (fallback) fallback.style.display = 'flex';
+                  }}
+                />
+              ) : null}
+              <div 
+                id="logo-fallback"
+                className={`w-16 h-16 bg-gradient-to-br from-primary to-secondary rounded-2xl items-center justify-center mx-auto mb-4 shadow-lg ${settings?.logo ? 'hidden' : 'flex'}`}
+              >
                 <i className="bi bi-hospital text-3xl text-white" aria-hidden="true"></i>
               </div>
               <h1 className="text-2xl font-bold text-primary dark:text-white">
-                Dukire<span className="text-secondary">Tubane</span>
+                {settings?.clinicNameFr ? (
+                  <>
+                    {settings.clinicNameFr.split(' ')[0]}
+                    <span className="text-secondary">
+                      {settings.clinicNameFr.split(' ').slice(1).join(' ')}
+                    </span>
+                  </>
+                ) : (
+                  <>Dukire<span className="text-secondary">Tubane</span></>
+                )}
               </h1>
             </Link>
             <p className="text-gray-500 mt-2">Administration de la Polyclinique</p>
@@ -160,45 +228,6 @@ const LoginPage = () => {
             <p className="text-gray-500 mt-1">Connectez-vous pour accéder à l'espace d'administration.</p>
           </div>
 
-          {/* Demo Credentials - Development Only */}
-          {import.meta.env.DEV && (
-            <div className="mb-6 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl">
-              <div className="flex items-start gap-3">
-                <i className="bi bi-info-circle-fill text-blue-500 text-lg mt-0.5" aria-hidden="true"></i>
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-blue-800 dark:text-blue-200 mb-2">
-                    Identifiants de test (développement)
-                  </p>
-                  <div className="space-y-1 text-sm text-blue-700 dark:text-blue-300">
-                    <p><span className="font-medium">Email:</span> admin@dukiretubane.bi</p>
-                    <p><span className="font-medium">Mot de passe:</span> admin1234</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail('admin@dukiretubane.bi');
-                      setPassword('admin123');
-                    }}
-                    className="mt-3 text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
-                  >
-                    <i className="bi bi-lightning-fill" aria-hidden="true"></i>
-                    Remplir automatiquement
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Success Message */}
-          {successMessage && (
-            <div className="mb-6 p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl" role="alert">
-              <p className="text-sm text-green-700 dark:text-green-300 flex items-center">
-                <i className="bi bi-check-circle-fill mr-2" aria-hidden="true"></i>
-                {successMessage}
-              </p>
-            </div>
-          )}
-
           {/* Lockout Warning */}
           {isLocked && (
             <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl text-center" role="alert">
@@ -208,16 +237,6 @@ const LoginPage = () => {
               </p>
               <p className="text-red-600 dark:text-red-300 text-sm">
                 Réessayez dans {lockTimer} secondes
-              </p>
-            </div>
-          )}
-
-          {/* API Error Alert */}
-          {apiError && !isLocked && (
-            <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl" role="alert">
-              <p className="text-sm text-red-600 dark:text-red-400 flex items-center">
-                <i className="bi bi-exclamation-triangle-fill mr-2" aria-hidden="true"></i>
-                {apiError}
               </p>
             </div>
           )}
@@ -376,12 +395,22 @@ const LoginPage = () => {
       {/* Right Side - Image/Branding */}
       <div className="hidden lg:flex lg:flex-1 bg-gradient-to-br from-primary to-primary/80 items-center justify-center p-12">
         <div className="max-w-md text-center text-white">
-          <div className="w-24 h-24 bg-white/20 rounded-full mx-auto mb-8 flex items-center justify-center">
-            <i className="bi bi-shield-check text-5xl" aria-hidden="true"></i>
-          </div>
+          {settings?.logo ? (
+            <div className="w-24 h-24 bg-white rounded-full mx-auto mb-8 flex items-center justify-center p-3 shadow-lg">
+              <img 
+                src={settings.logo} 
+                alt={settings.clinicNameFr || 'Polyclinique'} 
+                className="h-full w-full object-contain"
+              />
+            </div>
+          ) : (
+            <div className="w-24 h-24 bg-white/20 rounded-full mx-auto mb-8 flex items-center justify-center">
+              <i className="bi bi-shield-check text-5xl" aria-hidden="true"></i>
+            </div>
+          )}
           <h2 className="text-3xl font-bold mb-4">Espace Administration</h2>
           <p className="text-white/80 text-lg mb-8">
-            Gérez efficacement votre polyclinique avec notre interface d'administration moderne et intuitive.
+            Gérez efficacement {settings?.clinicNameFr ? `la ${settings.clinicNameFr}` : 'votre polyclinique'} avec notre interface d'administration moderne et intuitive.
           </p>
           <div className="grid grid-cols-2 gap-4 text-left">
             <div className="bg-white/10 rounded-xl p-4">
