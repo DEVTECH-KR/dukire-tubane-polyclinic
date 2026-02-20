@@ -1,9 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useCallback } from 'react';
 
 /**
  * ConfirmDialog Component
  * Professional confirmation dialog for destructive actions
  * Replaces native browser confirm() dialogs
+ * 
+ * Features:
+ * - Focus trap: keeps focus within dialog
+ * - Focus restoration: returns focus to trigger element on close
+ * - Keyboard navigation: Escape to close, Tab to cycle
+ * - ARIA attributes for screen readers
  */
 
 interface ConfirmDialogProps {
@@ -14,7 +20,7 @@ interface ConfirmDialogProps {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
-  variant?: 'danger' | 'warning' | 'info';
+  variant?: 'danger' | 'warning' | 'info' | 'success';
   loading?: boolean;
 }
 
@@ -31,36 +37,77 @@ const ConfirmDialog = ({
 }: ConfirmDialogProps) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  const previousActiveElement = useRef<HTMLElement | null>(null);
 
-  // Focus management
-  useEffect(() => {
-    if (isOpen && confirmButtonRef.current) {
-      confirmButtonRef.current.focus();
+  // Get all focusable elements in dialog
+  const getFocusableElements = useCallback(() => {
+    if (!dialogRef.current) return [];
+    return Array.from(
+      dialogRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((el) => el.offsetParent !== null);
+  }, []);
+
+  // Handle tab key for focus trap
+  const handleTabKey = useCallback((e: KeyboardEvent) => {
+    const focusableElements = getFocusableElements();
+    if (focusableElements.length === 0) return;
+
+    const firstElement = focusableElements[0];
+    const lastElement = focusableElements[focusableElements.length - 1];
+
+    if (e.shiftKey) {
+      if (document.activeElement === firstElement) {
+        e.preventDefault();
+        lastElement.focus();
+      }
+    } else {
+      if (document.activeElement === lastElement) {
+        e.preventDefault();
+        firstElement.focus();
+      }
     }
-  }, [isOpen]);
+  }, [getFocusableElements]);
 
-  // Handle escape key
+  // Focus management and keyboard handling
   useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isOpen && !loading) {
         onClose();
+      } else if (e.key === 'Tab') {
+        handleTabKey(e);
       }
     };
 
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, [isOpen, onClose]);
-
-  // Prevent body scroll when open
-  useEffect(() => {
     if (isOpen) {
+      // Store the previously focused element
+      previousActiveElement.current = document.activeElement as HTMLElement;
+      
+      document.addEventListener('keydown', handleKeyDown);
       document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
+
+      // Focus the cancel button (safer default for destructive actions)
+      requestAnimationFrame(() => {
+        if (cancelButtonRef.current) {
+          cancelButtonRef.current.focus();
+        }
+      });
     }
+
     return () => {
+      document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = '';
     };
+  }, [isOpen, onClose, loading, handleTabKey]);
+
+  // Restore focus when dialog closes
+  useEffect(() => {
+    if (!isOpen && previousActiveElement.current) {
+      previousActiveElement.current.focus();
+      previousActiveElement.current = null;
+    }
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -83,6 +130,12 @@ const ConfirmDialog = ({
       iconBg: 'bg-blue-100 dark:bg-blue-900/30',
       iconColor: 'text-blue-600 dark:text-blue-400',
       confirmBg: 'bg-blue-600 hover:bg-blue-700 focus:ring-blue-500',
+    },
+    success: {
+      icon: 'bi-check-circle-fill',
+      iconBg: 'bg-green-100 dark:bg-green-900/30',
+      iconColor: 'text-green-600 dark:text-green-400',
+      confirmBg: 'bg-green-600 hover:bg-green-700 focus:ring-green-500',
     },
   };
 
@@ -132,6 +185,7 @@ const ConfirmDialog = ({
           {/* Actions */}
           <div className="px-6 py-4 bg-gray-50 dark:bg-gray-800/50 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
             <button
+              ref={cancelButtonRef}
               type="button"
               onClick={onClose}
               disabled={loading}
@@ -144,12 +198,13 @@ const ConfirmDialog = ({
               type="button"
               onClick={onConfirm}
               disabled={loading}
+              aria-busy={loading}
               className={`w-full sm:w-auto px-4 py-2.5 text-sm font-medium text-white rounded-xl focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors disabled:opacity-50 flex items-center justify-center gap-2 ${config.confirmBg}`}
             >
               {loading ? (
                 <>
                   <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" aria-hidden="true"></span>
-                  Chargement...
+                  <span>Chargement...</span>
                 </>
               ) : (
                 confirmLabel

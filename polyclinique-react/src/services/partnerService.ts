@@ -1,4 +1,8 @@
-import api from './api';
+/**
+ * Partnership Service
+ * Handles all partnership-related API calls
+ */
+import { api } from './api';
 import {
   Partner,
   PartnerCategory,
@@ -10,22 +14,15 @@ import {
 } from '../types';
 import { mockPartners, mockPartnershipBenefits } from '../data/mockData';
 
-// Set to false when backend is ready
-const USE_MOCK_DATA = true;
-
-/**
- * Partnership Service
- * Handles all partnership-related API calls
- */
+// Use mock data based on environment variable
+const USE_MOCK_DATA = import.meta.env.VITE_ENABLE_MOCK_DATA === 'true';
 
 export const partnerService = {
   /**
-   * Get all partners with optional filtering
+   * Get all partners with optional filtering (public)
    */
   async getPartners(params?: {
     category?: PartnerCategory;
-    tier?: PartnershipTier;
-    featured?: boolean;
     page?: number;
     pageSize?: number;
   }): Promise<PartnersListResponse> {
@@ -35,14 +32,7 @@ export const partnerService = {
       if (params?.category) {
         filtered = filtered.filter(p => p.category === params.category);
       }
-      if (params?.tier) {
-        filtered = filtered.filter(p => p.tier === params.tier);
-      }
-      if (params?.featured) {
-        filtered = filtered.filter(p => p.featured);
-      }
       
-      // Sort by tier (platinum > gold > silver > bronze) then by name
       const tierOrder = { platinum: 0, gold: 1, silver: 2, bronze: 3 };
       filtered.sort((a, b) => {
         const tierDiff = tierOrder[a.tier] - tierOrder[b.tier];
@@ -51,7 +41,7 @@ export const partnerService = {
       });
       
       const page = params?.page || 1;
-      const pageSize = params?.pageSize || 12;
+      const pageSize = params?.pageSize || 50;
       const start = (page - 1) * pageSize;
       const paginatedPartners = filtered.slice(start, start + pageSize);
       
@@ -62,9 +52,14 @@ export const partnerService = {
         pageSize,
       };
     }
-
-    const response = await api.get<PartnersListResponse>('/partners', { params });
-    return response.data;
+    
+    // Only send allowed params to public endpoint
+    const queryParams: Record<string, string | number> = {};
+    if (params?.category) queryParams.category = params.category;
+    if (params?.page) queryParams.page = params.page;
+    if (params?.pageSize) queryParams.pageSize = params.pageSize;
+    
+    return api.get<PartnersListResponse>('/partners', queryParams);
   },
 
   /**
@@ -76,11 +71,7 @@ export const partnerService = {
         .filter(p => p.featured && p.isActive)
         .slice(0, limit);
     }
-
-    const response = await api.get<Partner[]>('/partners/featured', {
-      params: { limit },
-    });
-    return response.data;
+    return api.get<Partner[]>('/partners/featured', { limit });
   },
 
   /**
@@ -90,9 +81,7 @@ export const partnerService = {
     if (USE_MOCK_DATA) {
       return mockPartners.find(p => p.slug === slug) || null;
     }
-
-    const response = await api.get<Partner>(`/partners/${slug}`);
-    return response.data;
+    return api.get<Partner>(`/partners/slug/${slug}`);
   },
 
   /**
@@ -102,9 +91,7 @@ export const partnerService = {
     if (USE_MOCK_DATA) {
       return mockPartners.filter(p => p.category === category && p.isActive);
     }
-
-    const response = await api.get<Partner[]>(`/partners/category/${category}`);
-    return response.data;
+    return api.get<Partner[]>(`/partners/category/${category}`);
   },
 
   /**
@@ -114,35 +101,48 @@ export const partnerService = {
     if (USE_MOCK_DATA) {
       return mockPartnershipBenefits;
     }
-
-    const response = await api.get<PartnershipBenefit[]>('/partnership/benefits');
-    return response.data;
+    return api.get<PartnershipBenefit[]>('/partners/benefits');
   },
 
   /**
-   * Submit partnership application
+   * Submit partnership application (Public)
    */
-  async submitApplication(
-    application: PartnershipApplication
-  ): Promise<PartnershipResponse> {
+  async submitApplication(application: {
+    organizationName: string;
+    category: PartnerCategory;
+    contactPerson: string;
+    position?: string;
+    email: string;
+    phone: string;
+    website?: string;
+    address?: string;
+    country?: string;
+    organizationSize?: string;
+    preferredContactMethod?: string;
+    description: string;
+    partnershipGoals: string;
+    previousCollaborations?: string;
+    expectedStartDate?: string;
+  }): Promise<PartnershipResponse> {
     if (USE_MOCK_DATA) {
-      // Simulate API delay
       await new Promise(resolve => setTimeout(resolve, 1500));
-      
-      console.log('Partnership application submitted:', application);
       
       return {
         success: true,
-        message: 'Votre demande de partenariat a été soumise avec succès. Notre équipe vous contactera sous 48 heures.',
+        message: 'Votre demande de partenariat a été soumise avec succès. Vous recevrez un email de confirmation.',
         applicationId: `APP-${Date.now()}`,
+        referenceNumber: `PDT-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
       };
     }
-
-    const response = await api.post<PartnershipResponse>(
-      '/partnership/apply',
-      application
-    );
-    return response.data;
+    
+    // Submit to backend and return success response
+    const result = await api.post<PartnershipApplication>('/partners/apply', application);
+    return {
+      success: true,
+      message: 'Votre demande de partenariat a été soumise avec succès. Un email de confirmation vous a été envoyé.',
+      applicationId: result.id,
+      referenceNumber: result.referenceNumber,
+    };
   },
 
   /**
@@ -175,11 +175,99 @@ export const partnerService = {
         label: categoryLabels[category as PartnerCategory],
       }));
     }
+    return api.get<{ category: PartnerCategory; count: number; label: string }[]>('/partners/categories');
+  },
 
-    const response = await api.get<{ category: PartnerCategory; count: number; label: string }[]>(
-      '/partners/categories/counts'
-    );
-    return response.data;
+  // ===========================================
+  // Admin Operations
+  // ===========================================
+
+  /**
+   * Create a partner (Admin)
+   */
+  async create(data: Omit<Partner, 'id' | 'createdAt' | 'updatedAt'>): Promise<Partner> {
+    return api.post<Partner>('/admin/partners', data);
+  },
+
+  /**
+   * Update a partner (Admin)
+   */
+  async update(id: string, data: Partial<Partner>): Promise<Partner> {
+    return api.put<Partner>(`/admin/partners/${id}`, data);
+  },
+
+  /**
+   * Delete a partner (Admin)
+   */
+  async delete(id: string): Promise<void> {
+    await api.delete(`/admin/partners/${id}`);
+  },
+
+  /**
+   * Toggle partner active status (Admin)
+   */
+  async toggleActive(id: string): Promise<Partner> {
+    return api.patch<Partner>(`/admin/partners/${id}/toggle-active`, {});
+  },
+
+  /**
+   * Toggle featured status (Admin)
+   */
+  async toggleFeatured(id: string): Promise<Partner> {
+    return api.patch<Partner>(`/admin/partners/${id}/toggle-featured`, {});
+  },
+
+  // ===========================================
+  // Partnership Applications Admin
+  // ===========================================
+
+  /**
+   * Get all partnership applications (Admin)
+   */
+  async getApplications(params?: {
+    status?: string;
+    page?: number;
+    pageSize?: number;
+  }): Promise<{ items: PartnershipApplication[]; total: number }> {
+    return api.get<{ items: PartnershipApplication[]; total: number }>('/admin/partnership-requests', params);
+  },
+
+  /**
+   * Get application by ID (Admin)
+   */
+  async getApplication(id: string): Promise<PartnershipApplication> {
+    return api.get<PartnershipApplication>(`/admin/partnership-requests/${id}`);
+  },
+
+  /**
+   * Approve application (Admin)
+   */
+  async approveApplication(id: string, notes?: string): Promise<PartnershipApplication> {
+    return api.patch<PartnershipApplication>(`/admin/partnership-requests/${id}/approve`, { notes });
+  },
+
+  /**
+   * Reject application (Admin)
+   */
+  async rejectApplication(id: string, reason: string): Promise<PartnershipApplication> {
+    return api.patch<PartnershipApplication>(`/admin/partnership-requests/${id}/reject`, { reason });
+  },
+
+  /**
+   * Get application statistics (Admin)
+   */
+  async getApplicationStats(): Promise<{
+    total: number;
+    pending: number;
+    approved: number;
+    rejected: number;
+  }> {
+    return api.get<{
+      total: number;
+      pending: number;
+      approved: number;
+      rejected: number;
+    }>('/admin/partnership-requests/stats');
   },
 };
 

@@ -1,4 +1,8 @@
-import api from './api';
+/**
+ * News Service
+ * Handles all news and announcements API calls
+ */
+import { api } from './api';
 import {
   NewsArticle,
   NewsCategory,
@@ -9,13 +13,8 @@ import {
 } from '../types';
 import { mockNewsArticles, mockAnnouncements, mockEvents } from '../data/mockData';
 
-// Set to false when backend is ready
-const USE_MOCK_DATA = true;
-
-/**
- * News Service
- * Handles all news and announcements API calls
- */
+// Use mock data based on environment variable
+const USE_MOCK_DATA = import.meta.env.VITE_ENABLE_MOCK_DATA === 'true';
 
 export const newsService = {
   /**
@@ -52,7 +51,6 @@ export const newsService = {
         );
       }
       
-      // Sort by date (newest first), then by priority
       const priorityOrder = { high: 0, medium: 1, low: 2 };
       filtered.sort((a, b) => {
         const dateDiff = new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
@@ -73,8 +71,30 @@ export const newsService = {
       };
     }
 
-    const response = await api.get<NewsListResponse>('/news', { params });
-    return response.data;
+    // Build query params, only including defined values
+    const queryParams: Record<string, unknown> = {};
+    
+    if (params?.page) queryParams.page = params.page;
+    if (params?.pageSize) queryParams.pageSize = params.pageSize;
+    if (params?.category) queryParams.category = params.category;
+    if (params?.search) queryParams.search = params.search;
+    if (params?.featured !== undefined) queryParams.featured = params.featured;
+    
+    // Backend expects 'tag' as single string, not 'tags' array
+    if (params?.tags && params.tags.length > 0) {
+      queryParams.tag = params.tags[0];
+    }
+
+    // Use getPaginated which properly handles the backend's response format
+    // Backend transforms { items, total, ... } to { data: items, meta: { total, ... } }
+    const response = await api.getPaginated<NewsArticle>('/news', queryParams);
+    
+    return {
+      articles: response.items || [],
+      total: response.total || 0,
+      page: response.page || 1,
+      pageSize: response.pageSize || 9,
+    };
   },
 
   /**
@@ -87,11 +107,7 @@ export const newsService = {
         .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
         .slice(0, limit);
     }
-
-    const response = await api.get<NewsArticle[]>('/news/featured', {
-      params: { limit },
-    });
-    return response.data;
+    return api.get<NewsArticle[]>('/news/featured', { limit });
   },
 
   /**
@@ -104,11 +120,7 @@ export const newsService = {
         .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
         .slice(0, limit);
     }
-
-    const response = await api.get<NewsArticle[]>('/news/latest', {
-      params: { limit },
-    });
-    return response.data;
+    return api.get<NewsArticle[]>('/news/latest', { limit });
   },
 
   /**
@@ -118,9 +130,7 @@ export const newsService = {
     if (USE_MOCK_DATA) {
       return mockNewsArticles.find(a => a.slug === slug && a.status === 'published') || null;
     }
-
-    const response = await api.get<NewsArticle>(`/news/${slug}`);
-    return response.data;
+    return api.get<NewsArticle>(`/news/${slug}`);
   },
 
   /**
@@ -136,11 +146,7 @@ export const newsService = {
       }
       return articles;
     }
-
-    const response = await api.get<NewsArticle[]>(`/news/category/${category}`, {
-      params: { limit },
-    });
-    return response.data;
+    return api.get<NewsArticle[]>(`/news/category/${category}`, { limit });
   },
 
   /**
@@ -151,7 +157,6 @@ export const newsService = {
       const article = mockNewsArticles.find(a => a.id === articleId);
       if (!article) return [];
 
-      // Find articles with same category or overlapping tags
       return mockNewsArticles
         .filter(a => 
           a.id !== articleId &&
@@ -161,11 +166,7 @@ export const newsService = {
         )
         .slice(0, limit);
     }
-
-    const response = await api.get<NewsArticle[]>(`/news/${articleId}/related`, {
-      params: { limit },
-    });
-    return response.data;
+    return api.get<NewsArticle[]>(`/news/${articleId}/related`, { limit });
   },
 
   /**
@@ -175,14 +176,31 @@ export const newsService = {
     if (USE_MOCK_DATA) {
       const now = new Date();
       return mockAnnouncements.filter(a => {
-        const start = new Date(a.startDate);
-        const end = new Date(a.endDate);
-        return a.active && now >= start && now <= end;
+        const start = a.startDate ? new Date(a.startDate) : null;
+        const end = a.endDate ? new Date(a.endDate) : null;
+        if (start && end) {
+          return a.active && now >= start && now <= end;
+        }
+        if (start) {
+          return a.active && now >= start;
+        }
+        if (end) {
+          return a.active && now <= end;
+        }
+        return a.active;
       });
     }
+    return api.get<Announcement[]>('/announcements/active');
+  },
 
-    const response = await api.get<Announcement[]>('/announcements/active');
-    return response.data;
+  /**
+   * Get announcement by ID
+   */
+  async getAnnouncementById(id: string): Promise<Announcement | null> {
+    if (USE_MOCK_DATA) {
+      return mockAnnouncements.find(a => a.id === id) || null;
+    }
+    return api.get<Announcement>(`/announcements/${id}`);
   },
 
   /**
@@ -195,11 +213,7 @@ export const newsService = {
         .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())
         .slice(0, limit);
     }
-
-    const response = await api.get<Event[]>('/events/upcoming', {
-      params: { limit },
-    });
-    return response.data;
+    return api.get<Event[]>('/events/upcoming', { limit });
   },
 
   /**
@@ -230,27 +244,25 @@ export const newsService = {
         total: filtered.length,
       };
     }
-
-    const response = await api.get<{ events: Event[]; total: number }>('/events', { params });
-    return response.data;
+    return api.get<{ events: Event[]; total: number }>('/events', params);
   },
 
   /**
    * Get category counts for filtering
    */
   async getCategoryCounts(): Promise<CategoryCount[]> {
-    if (USE_MOCK_DATA) {
-      const categoryLabels: Record<NewsCategory, string> = {
-        announcement: 'Annonces',
-        event: 'Événements',
-        health_tips: 'Conseils Santé',
-        partnership: 'Partenariats',
-        achievement: 'Réalisations',
-        service: 'Services',
-        community: 'Communauté',
-        press: 'Presse',
-      };
+    const categoryLabels: Record<NewsCategory, string> = {
+      announcement: 'Annonces',
+      event: 'Événements',
+      health_tips: 'Conseils Santé',
+      partnership: 'Partenariats',
+      achievement: 'Réalisations',
+      service: 'Services',
+      community: 'Communauté',
+      press: 'Presse',
+    };
 
+    if (USE_MOCK_DATA) {
       const counts = mockNewsArticles
         .filter(a => a.status === 'published')
         .reduce((acc, article) => {
@@ -265,8 +277,14 @@ export const newsService = {
       }));
     }
 
-    const response = await api.get<CategoryCount[]>('/news/categories/counts');
-    return response.data;
+    // Backend returns { category, count } without labelFr, so we need to add it
+    const response = await api.get<{ category: NewsCategory; count: number }[]>('/news/categories/counts');
+    
+    return (response || []).map(item => ({
+      category: item.category,
+      count: typeof item.count === 'string' ? parseInt(item.count, 10) : item.count,
+      labelFr: categoryLabels[item.category] || item.category,
+    }));
   },
 
   /**
@@ -280,9 +298,81 @@ export const newsService = {
         .forEach(a => a.tags.forEach(tag => tags.add(tag)));
       return Array.from(tags).sort();
     }
+    return api.get<string[]>('/news/tags');
+  },
 
-    const response = await api.get<string[]>('/news/tags');
-    return response.data;
+  // ===========================================
+  // Admin Operations
+  // ===========================================
+
+  /**
+   * Create a news article (Admin)
+   */
+  async create(data: Omit<NewsArticle, 'id' | 'createdAt' | 'updatedAt'>): Promise<NewsArticle> {
+    return api.post<NewsArticle>('/admin/news', data);
+  },
+
+  /**
+   * Update a news article (Admin)
+   */
+  async update(id: string, data: Partial<NewsArticle>): Promise<NewsArticle> {
+    return api.put<NewsArticle>(`/admin/news/${id}`, data);
+  },
+
+  /**
+   * Delete a news article (Admin)
+   */
+  async delete(id: string): Promise<void> {
+    await api.delete(`/admin/news/${id}`);
+  },
+
+  /**
+   * Publish an article (Admin)
+   */
+  async publish(id: string): Promise<NewsArticle> {
+    return api.patch<NewsArticle>(`/admin/news/${id}/publish`, {});
+  },
+
+  /**
+   * Unpublish an article (Admin)
+   */
+  async unpublish(id: string): Promise<NewsArticle> {
+    return api.patch<NewsArticle>(`/admin/news/${id}/unpublish`, {});
+  },
+
+  // ===========================================
+  // Announcements Admin Operations
+  // ===========================================
+
+  /**
+   * Get all announcements (Admin)
+   */
+  async getAllAnnouncements(): Promise<Announcement[]> {
+    if (USE_MOCK_DATA) {
+      return mockAnnouncements;
+    }
+    return api.get<Announcement[]>('/admin/announcements');
+  },
+
+  /**
+   * Create an announcement (Admin)
+   */
+  async createAnnouncement(data: Omit<Announcement, 'id' | 'createdAt' | 'updatedAt'>): Promise<Announcement> {
+    return api.post<Announcement>('/admin/announcements', data);
+  },
+
+  /**
+   * Update an announcement (Admin)
+   */
+  async updateAnnouncement(id: string, data: Partial<Announcement>): Promise<Announcement> {
+    return api.put<Announcement>(`/admin/announcements/${id}`, data);
+  },
+
+  /**
+   * Delete an announcement (Admin)
+   */
+  async deleteAnnouncement(id: string): Promise<void> {
+    await api.delete(`/admin/announcements/${id}`);
   },
 };
 

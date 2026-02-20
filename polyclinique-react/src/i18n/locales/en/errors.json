@@ -1,0 +1,93 @@
+{
+  "AUTH_INVALID_CREDENTIALS": "Invalid credentials. Please check your email and password.",
+  "AUTH_TOKEN_EXPIRED": "Your session has expired. Please log in again.",
+  "AUTH_TOKEN_INVALID": "Invalid session. Please log in again.",
+  "AUTH_UNAUTHORIZED": "You must be logged in to perform this action.",
+  "AUTH_FORBIDDEN": "You do not have the required permissions.",
+  "AUTH_ACCOUNT_LOCKED": "Your account has been temporarily locked due to too many attempts. Please try again later.",
+  "AUTH_ACCOUNT_DISABLED": "Your account has been disabled. Please contact the administrator.",
+  "AUTH_SESSION_EXPIRED": "Your session has expired. Please log in again.",
+  
+  "AUTH_2FA_REQUIRED": "Please enter your two-factor verification code.",
+  "AUTH_2FA_INVALID_CODE": "Invalid verification code. Please try again.",
+  "AUTH_2FA_NOT_ENABLED": "Two-factor authentication is not enabled.",
+  "AUTH_2FA_ALREADY_ENABLED": "Two-factor authentication is already enabled.",
+  "AUTH_2FA_SETUP_FAILED": "Failed to set up two-factor authentication.",
+  
+  "AUTH_INVALID_PASSWORD": "Invalid password.",
+  "AUTH_PASSWORD_MISMATCH": "Passwords do not match.",
+  "AUTH_PASSWORD_TOO_WEAK": "Password does not meet security requirements.",
+  "AUTH_PASSWORD_RESET_EXPIRED": "Reset link has expired. Please request a new one.",
+  "AUTH_PASSWORD_RESET_INVALID": "Invalid reset link.",
+  "AUTH_TOO_MANY_PASSWORD_RESET_REQUESTS": "Too many reset requests. Please try again in {{retryAfterMinutes}} minutes.",
+  
+  "USER_NOT_FOUND": "User not found.",
+  "USER_ALREADY_EXISTS": "A user with this email already exists.",
+  "USER_EMAIL_TAKEN": "This email address is already in use.",
+  "USER_INVALID_EMAIL": "Invalid email address.",
+  "USER_CANNOT_DELETE_SELF": "You cannot delete your own account.",
+  "USER_CANNOT_DELETE_SUPER_ADMIN": "Cannot delete super admin account.",
+  "USER_INACTIVE": "This user account is inactive.",
+  
+  "DEPARTMENT_NOT_FOUND": "Department not found.",
+  "DEPARTMENT_ALREADY_EXISTS": "A department with this name already exists.",
+  "DEPARTMENT_HAS_DOCTORS": "Cannot delete this department as it contains doctors.",
+  "DEPARTMENT_INACTIVE": "This department is inactive.",
+  
+  "SERVICE_NOT_FOUND": "Service not found.",
+  "SERVICE_ALREADY_EXISTS": "A service with this name already exists.",
+  "SERVICE_INACTIVE": "This service is inactive.",
+  
+  "DOCTOR_NOT_FOUND": "Doctor not found.",
+  "DOCTOR_ALREADY_EXISTS": "This doctor already exists.",
+  "DOCTOR_INACTIVE": "This doctor is inactive.",
+  
+  "APPOINTMENT_NOT_FOUND": "Appointment not found.",
+  "APPOINTMENT_ALREADY_EXISTS": "An appointment already exists for this time slot.",
+  "APPOINTMENT_TIME_UNAVAILABLE": "This time slot is no longer available.",
+  "APPOINTMENT_CANNOT_BE_CANCELLED": "This appointment can no longer be cancelled.",
+  "APPOINTMENT_INVALID_STATUS": "Invalid appointment status.",
+  "APPOINTMENT_IN_PAST": "Cannot book an appointment in the past.",
+  
+  "NEWS_NOT_FOUND": "Article not found.",
+  "NEWS_ALREADY_EXISTS": "An article with this title already exists.",
+  "NEWS_SLUG_TAKEN": "This slug is already used by another article.",
+  
+  "ANNOUNCEMENT_NOT_FOUND": "Announcement not found.",
+  "ANNOUNCEMENT_INVALID_DATES": "Announcement dates are invalid.",
+  
+  "PARTNER_NOT_FOUND": "Partner not found.",
+  "PARTNER_ALREADY_EXISTS": "This partner already exists.",
+  "PARTNER_APPLICATION_NOT_FOUND": "Partnership application not found.",
+  "PARTNER_APPLICATION_ALREADY_PROCESSED": "This partnership application has already been processed.",
+  
+  "TESTIMONIAL_NOT_FOUND": "Testimonial not found.",
+  
+  "GALLERY_ITEM_NOT_FOUND": "Gallery item not found.",
+  
+  "FAQ_NOT_FOUND": "FAQ not found.",
+  
+  "MESSAGE_NOT_FOUND": "Message not found.",
+  "MESSAGE_ALREADY_REPLIED": "This message has already been replied to.",
+  
+  "NEWSLETTER_ALREADY_SUBSCRIBED": "You are already subscribed to the newsletter.",
+  "NEWSLETTER_NOT_SUBSCRIBED": "You are not subscribed to the newsletter.",
+  
+  "FILE_TOO_LARGE": "File is too large.",
+  "FILE_TYPE_NOT_ALLOWED": "This file type is not allowed.",
+  "FILE_UPLOAD_FAILED": "File upload failed.",
+  "FILE_NOT_FOUND": "File not found.",
+  
+  "VALIDATION_FAILED": "Please check the information entered.",
+  "VALIDATION_INVALID_INPUT": "Invalid data.",
+  "VALIDATION_REQUIRED_FIELD": "This field is required.",
+  
+  "RATE_LIMIT_EXCEEDED": "Too many requests. Please wait.",
+  "TOO_MANY_REQUESTS": "Too many attempts. Please wait before trying again.",
+  
+  "RESOURCE_NOT_FOUND": "Resource not found.",
+  "INTERNAL_SERVER_ERROR": "An unexpected error occurred. Please try again.",
+  "DATABASE_ERROR": "Database error.",
+  "NETWORK_ERROR": "Connection error. Please check your internet connection.",
+  "SERVICE_UNAVAILABLE": "Service temporarily unavailable. Please try again later."
+}

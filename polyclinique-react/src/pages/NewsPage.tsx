@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import AOS from 'aos';
 import { PageTitle } from '../components/common';
 import { newsService } from '../services';
 import { NewsArticle, NewsCategory, CategoryCount } from '../types';
+import { truncateText } from '../utils/textUtils';
 
 const NewsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -15,52 +16,61 @@ const NewsPage = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 9;
 
+  // Get filter values from URL params
   const selectedCategory = searchParams.get('category') as NewsCategory | null;
   const selectedTag = searchParams.get('tag');
 
+  // Load articles with current filters
+  const loadArticles = useCallback(async (category: NewsCategory | null, tag: string | null, page: number) => {
+    setLoading(true);
+    try {
+      const response = await newsService.getArticles({
+        category: category || undefined,
+        tags: tag ? [tag] : undefined,
+        page,
+        pageSize,
+      });
+      
+      setArticles(response.articles || []);
+      setTotalArticles(response.total || 0);
+    } catch (error) {
+      console.error('Error loading articles:', error);
+      setArticles([]);
+      setTotalArticles(0);
+    } finally {
+      setLoading(false);
+    }
+  }, [pageSize]);
+
+  // Initial setup
   useEffect(() => {
     AOS.init({ duration: 600, easing: 'ease-in-out', once: true });
     loadCategories();
     loadTags();
   }, []);
 
+  // Load articles when filters or page change
   useEffect(() => {
-    loadArticles();
-  }, [selectedCategory, selectedTag, currentPage]);
-
-  const loadArticles = async () => {
-    setLoading(true);
-    try {
-      const response = await newsService.getArticles({
-        category: selectedCategory || undefined,
-        tags: selectedTag ? [selectedTag] : undefined,
-        page: currentPage,
-        pageSize,
-      });
-      setArticles(response.articles);
-      setTotalArticles(response.total);
-    } catch (error) {
-      console.error('Error loading articles:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+    loadArticles(selectedCategory, selectedTag, currentPage);
+  }, [selectedCategory, selectedTag, currentPage, loadArticles]);
 
   const loadCategories = async () => {
     try {
       const data = await newsService.getCategoryCounts();
-      setCategories(data);
+      setCategories(data || []);
     } catch (error) {
       console.error('Error loading categories:', error);
+      setCategories([]);
     }
   };
 
   const loadTags = async () => {
     try {
       const data = await newsService.getAllTags();
-      setTags(data);
+      setTags(data || []);
     } catch (error) {
       console.error('Error loading tags:', error);
+      setTags([]);
     }
   };
 
@@ -106,6 +116,23 @@ const NewsPage = () => {
     service: 'bi-gear',
     community: 'bi-people',
     press: 'bi-newspaper',
+  };
+
+  const categoryLabels: Record<NewsCategory, string> = {
+    announcement: 'Annonces',
+    event: 'Événements',
+    health_tips: 'Conseils Santé',
+    partnership: 'Partenariats',
+    achievement: 'Réalisations',
+    service: 'Services',
+    community: 'Communauté',
+    press: 'Presse',
+  };
+
+  // Helper to get category label with fallback
+  const getCategoryLabel = (category: NewsCategory): string => {
+    const cat = categories.find(c => c.category === category);
+    return cat?.labelFr || categoryLabels[category] || category;
   };
 
   const totalPages = Math.ceil(totalArticles / pageSize);
@@ -159,7 +186,7 @@ const NewsPage = () => {
                       >
                         <span>
                           <i className={`bi ${categoryIcons[cat.category]} mr-2`}></i>
-                          {cat.labelFr}
+                          {cat.labelFr || categoryLabels[cat.category] || cat.category}
                         </span>
                         <span className={`text-xs px-2 py-0.5 rounded-full ${
                           selectedCategory === cat.category
@@ -206,7 +233,7 @@ const NewsPage = () => {
                   <span className="text-gray-600">Filtres actifs:</span>
                   {selectedCategory && (
                     <span className="bg-secondary/10 text-secondary px-3 py-1 rounded-full text-sm flex items-center gap-2">
-                      {categories.find(c => c.category === selectedCategory)?.labelFr}
+                      {getCategoryLabel(selectedCategory)}
                       <button
                         onClick={() => handleCategoryFilter(null)}
                         className="hover:text-secondary-dark"
@@ -255,7 +282,7 @@ const NewsPage = () => {
                             <div className="absolute top-3 left-3">
                               <span className="bg-secondary text-white text-xs px-2 py-1 rounded-full">
                                 <i className={`bi ${categoryIcons[article.category]} mr-1`}></i>
-                                {categories.find(c => c.category === article.category)?.labelFr || article.category}
+                                {getCategoryLabel(article.category)}
                               </span>
                             </div>
                             {article.featured && (
@@ -270,10 +297,12 @@ const NewsPage = () => {
                         </Link>
                         <div className="p-5">
                           <div className="flex items-center gap-3 text-xs text-gray-500 mb-3">
-                            <span>
-                              <i className="bi bi-calendar3 mr-1"></i>
-                              {formatDate(article.publishedAt)}
-                            </span>
+                            {article.publishedAt && (
+                              <span>
+                                <i className="bi bi-calendar3 mr-1"></i>
+                                {formatDate(article.publishedAt)}
+                              </span>
+                            )}
                             <span>
                               <i className="bi bi-clock mr-1"></i>
                               {article.readTimeMinutes} min
@@ -285,7 +314,7 @@ const NewsPage = () => {
                             </h3>
                           </Link>
                           <p className="text-gray-600 text-sm line-clamp-3 mb-4">
-                            {article.excerptFr}
+                            {truncateText(article.contentFr, 150)}
                           </p>
                           <Link
                             to={`/news/${article.slug}`}

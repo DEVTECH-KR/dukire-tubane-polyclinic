@@ -1,20 +1,26 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { validateOTP } from '../../utils/validation';
+import { useAdmin } from '../context';
+import { useSettings } from '../../context';
+import { useApiError } from '../../hooks/useApiError';
 
 /**
  * TwoFactorVerifyPage Component
- * Professional 2FA verification during login
- * Backend-ready: prepared for API integration
+ * Professional 2FA verification during login with real API integration
  */
 
 const TwoFactorVerifyPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { verify2FA } = useAdmin();
+  const { settings } = useSettings();
+  const { showError, showSuccess } = useApiError({ redirectOnAuthError: false });
   
-  // Get the pending auth state from login
-  const pendingAuth = location.state?.pendingAuth;
+  // Get the pending auth state from login - supports both 'pendingToken' and 'pendingAuth' for backwards compatibility
+  const pendingToken = location.state?.pendingToken || location.state?.pendingAuth;
   const userEmail = location.state?.email || '';
+  const rememberMe = location.state?.rememberMe || false;
 
   const [code, setCode] = useState(['', '', '', '', '', '']);
   const [isLoading, setIsLoading] = useState(false);
@@ -27,12 +33,12 @@ const TwoFactorVerifyPage = () => {
 
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
-  // Redirect if no pending auth
+  // Redirect if no pending token
   useEffect(() => {
-    if (!pendingAuth) {
+    if (!pendingToken) {
       navigate('/admin/login');
     }
-  }, [pendingAuth, navigate]);
+  }, [pendingToken, navigate]);
 
   // Lockout timer
   useEffect(() => {
@@ -110,20 +116,16 @@ const TwoFactorVerifyPage = () => {
     setError('');
 
     try {
-      // TODO: Replace with actual API call
-      // await authService.verify2FA(pendingAuth.token, codeToVerify);
+      // Call actual API to verify 2FA code
+      const result = await verify2FA(codeToVerify, pendingToken, rememberMe);
       
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      // For demo, accept any 6-digit code starting with 123
-      if (!codeToVerify.startsWith('123')) {
-        throw new Error('Invalid code');
+      if (result.success) {
+        showSuccess('Vérification réussie. Bienvenue!');
+        navigate('/admin', { replace: true });
+      } else {
+        throw new Error(result.error || 'Code incorrect');
       }
-      
-      // Success - complete login
-      navigate('/admin', { replace: true });
-    } catch {
+    } catch (err) {
       const newAttemptsLeft = attemptsLeft - 1;
       setAttemptsLeft(newAttemptsLeft);
       
@@ -132,7 +134,8 @@ const TwoFactorVerifyPage = () => {
         setLockTimer(30); // 30 second lockout
         setError('Trop de tentatives. Compte temporairement verrouillé.');
       } else {
-        setError(`Code incorrect. ${newAttemptsLeft} tentative${newAttemptsLeft > 1 ? 's' : ''} restante${newAttemptsLeft > 1 ? 's' : ''}.`);
+        const errorMsg = err instanceof Error ? err.message : 'Code incorrect';
+        setError(`${errorMsg}. ${newAttemptsLeft} tentative${newAttemptsLeft > 1 ? 's' : ''} restante${newAttemptsLeft > 1 ? 's' : ''}.`);
       }
       
       // Clear code on error
@@ -158,20 +161,15 @@ const TwoFactorVerifyPage = () => {
     setError('');
 
     try {
-      // TODO: Replace with actual API call
-      // await authService.verifyBackupCode(pendingAuth.token, backupCode);
+      // Import authService inline to avoid circular dependencies
+      const { default: authService } = await import('../../services/authService');
       
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // Call actual API to verify backup code
+      await authService.verifyWithBackupCode(backupCode.trim(), pendingToken);
       
-      // For demo, accept any code in format XXXX-XXXX-XXXX
-      if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(backupCode.trim())) {
-        throw new Error('Invalid backup code');
-      }
-      
-      // Success - complete login
+      showSuccess('Vérification réussie. Bienvenue!');
       navigate('/admin', { replace: true });
-    } catch {
+    } catch (err) {
       const newAttemptsLeft = attemptsLeft - 1;
       setAttemptsLeft(newAttemptsLeft);
       
@@ -180,7 +178,8 @@ const TwoFactorVerifyPage = () => {
         setLockTimer(30);
         setError('Trop de tentatives. Compte temporairement verrouillé.');
       } else {
-        setError(`Code de récupération invalide. ${newAttemptsLeft} tentative${newAttemptsLeft > 1 ? 's' : ''} restante${newAttemptsLeft > 1 ? 's' : ''}.`);
+        const errorMsg = err instanceof Error ? err.message : 'Code de récupération invalide';
+        setError(`${errorMsg}. ${newAttemptsLeft} tentative${newAttemptsLeft > 1 ? 's' : ''} restante${newAttemptsLeft > 1 ? 's' : ''}.`);
       }
     } finally {
       setIsLoading(false);
@@ -196,12 +195,20 @@ const TwoFactorVerifyPage = () => {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950 p-4">
       <div className="w-full max-w-md">
-        {/* Logo & Title */}
+        {/* Logo & Title - Dynamic from settings */}
         <div className="text-center mb-8">
           <Link to="/" className="inline-block mb-6">
-            <div className="w-16 h-16 bg-gradient-to-br from-primary to-secondary rounded-2xl flex items-center justify-center mx-auto shadow-lg">
-              <i className="bi bi-shield-lock text-3xl text-white" aria-hidden="true"></i>
-            </div>
+            {settings?.logo ? (
+              <img 
+                src={settings.logo} 
+                alt={settings.clinicNameFr || 'Polyclinique'} 
+                className="h-16 w-auto mx-auto object-contain"
+              />
+            ) : (
+              <div className="w-16 h-16 bg-gradient-to-br from-primary to-secondary rounded-2xl flex items-center justify-center mx-auto shadow-lg">
+                <i className="bi bi-shield-lock text-3xl text-white" aria-hidden="true"></i>
+              </div>
+            )}
           </Link>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
             Vérification en deux étapes

@@ -13,6 +13,7 @@ import { appointment } from './appointment';
 import { news } from './news';
 import { partners } from './partners';
 import { footer } from './footer';
+import errors from './errors.json';
 
 export const frTranslations = {
   common,
@@ -27,4 +28,5 @@ export const frTranslations = {
   news,
   partners,
   footer,
+  errors,
 };

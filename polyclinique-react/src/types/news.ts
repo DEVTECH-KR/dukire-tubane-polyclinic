@@ -17,26 +17,29 @@ export type NewsPriority = 'high' | 'medium' | 'low';
 
 export type NewsStatus = 'draft' | 'published' | 'archived';
 
+export type AnnouncementType = 'info' | 'warning' | 'success' | 'urgent';
+
 export interface NewsArticle {
   id: string;
   slug: string;
   titleFr: string;
   titleEn?: string;
-  excerptFr: string;
+  excerptFr?: string;
   excerptEn?: string;
   contentFr: string;
   contentEn?: string;
   category: NewsCategory;
   priority: NewsPriority;
   status: NewsStatus;
-  featuredImage: string;
+  featuredImage?: string;
   images?: string[];
-  author: {
+  author?: {
     name: string;
     avatar?: string;
-    role: string;
+    role?: string;
   };
-  publishedAt: string; // ISO date
+  publishedAt?: string; // ISO date
+  createdAt?: string;
   updatedAt?: string;
   readTimeMinutes: number;
   featured: boolean;
@@ -51,17 +54,18 @@ export interface Announcement {
   titleEn?: string;
   contentFr: string;
   contentEn?: string;
-  type: 'info' | 'warning' | 'success' | 'urgent';
+  type: AnnouncementType;
   icon?: string;
-  startDate: string;
-  endDate: string;
+  startDate?: string;
+  endDate?: string;
   active: boolean;
   dismissible: boolean;
   link?: {
     url: string;
-    labelFr: string;
-    labelEn?: string;
+    text: string;
   };
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Event {
@@ -84,6 +88,94 @@ export interface Event {
   category: NewsCategory;
   tags: string[];
 }
+
+// ==================== Admin Types ====================
+
+export interface NewsFilterParams {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  category?: NewsCategory;
+  status?: NewsStatus;
+  priority?: NewsPriority;
+  featured?: boolean;
+  tag?: string;
+  sortBy?: string;
+  sortOrder?: 'ASC' | 'DESC';
+}
+
+export interface AnnouncementFilterParams {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  type?: AnnouncementType;
+  active?: boolean;
+  sortBy?: string;
+  sortOrder?: 'ASC' | 'DESC';
+}
+
+export interface CreateNewsArticleDto {
+  titleFr: string;
+  titleEn?: string;
+  excerptFr?: string;
+  excerptEn?: string;
+  contentFr: string;
+  contentEn?: string;
+  category: NewsCategory;
+  priority?: NewsPriority;
+  status?: NewsStatus;
+  featuredImage?: string;
+  images?: string[];
+  author?: {
+    name: string;
+    avatar?: string;
+    role?: string;
+  };
+  readTimeMinutes?: number;
+  featured?: boolean;
+  tags?: string[];
+}
+
+export interface UpdateNewsArticleDto extends Partial<CreateNewsArticleDto> {}
+
+export interface CreateAnnouncementDto {
+  titleFr: string;
+  titleEn?: string;
+  contentFr: string;
+  contentEn?: string;
+  type?: AnnouncementType;
+  icon?: string;
+  startDate?: string;
+  endDate?: string;
+  active?: boolean;
+  dismissible?: boolean;
+  link?: {
+    url: string;
+    text: string;
+  };
+}
+
+export interface UpdateAnnouncementDto extends Partial<CreateAnnouncementDto> {}
+
+export interface AdminNewsStats {
+  total: number;
+  published: number;
+  drafts: number;
+  archived: number;
+  featured: number;
+  totalViews: number;
+  byCategory: Record<string, number>;
+  byStatus: Record<string, number>;
+}
+
+export interface AdminAnnouncementStats {
+  total: number;
+  active: number;
+  inactive: number;
+  byType: Record<string, number>;
+}
+
+// ==================== Public Types ====================
 
 export interface NewsFilters {
   category?: NewsCategory;

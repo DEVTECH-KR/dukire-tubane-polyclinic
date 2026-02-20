@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import AOS from 'aos';
-import { PageTitle } from '../components/common';
-import { AppointmentFormData } from '../types';
-import { appointmentService } from '../services';
-import { mockDepartments, mockStaff, clinicInfo } from '../data/mockData';
+import { PageTitle, useToast } from '../components/common';
+import { AppointmentFormData, Department, Staff } from '../types';
+import { appointmentService, departmentService, staffService } from '../services';
+import { useSettings } from '../context/SettingsContext';
 
 const AppointmentPage = () => {
   const [formData, setFormData] = useState<AppointmentFormData>({
@@ -18,9 +18,37 @@ const AppointmentPage = () => {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
+  
+  // Dynamic data
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [doctors, setDoctors] = useState<Staff[]>([]);
+  const [loadingData, setLoadingData] = useState(true);
+  
+  const formRef = useRef<HTMLFormElement>(null);
+  const toast = useToast();
+  const { settings } = useSettings();
 
   useEffect(() => {
     AOS.init({ duration: 600, easing: 'ease-in-out', once: true });
+    
+    // Load departments and doctors
+    const loadData = async () => {
+      setLoadingData(true);
+      try {
+        const [deptData, staffData] = await Promise.all([
+          departmentService.getAll(),
+          staffService.getAll(),
+        ]);
+        setDepartments(deptData || []);
+        setDoctors(staffData || []);
+      } catch (err) {
+        console.error('Failed to load form data:', err);
+      } finally {
+        setLoadingData(false);
+      }
+    };
+    
+    loadData();
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -32,6 +60,7 @@ const AppointmentPage = () => {
     try {
       await appointmentService.create(formData);
       setSuccess(true);
+      toast.success('Votre demande de rendez-vous a été envoyée avec succès!');
       setFormData({
         name: '',
         email: '',
@@ -41,8 +70,12 @@ const AppointmentPage = () => {
         date: '',
         message: '',
       });
-    } catch (err) {
-      setError('Une erreur est survenue. Veuillez réessayer.');
+      // Scroll to form to show success message
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'Une erreur est survenue. Veuillez réessayer.';
+      setError(errorMessage);
+      toast.error(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -113,7 +146,7 @@ const AppointmentPage = () => {
                   <div>
                     <h4 className="font-semibold text-primary">Ligne d'Urgence</h4>
                     <p className="text-gray-600">
-                      Appelez <strong>{clinicInfo.emergencyPhone}</strong> pour une assistance médicale urgente
+                      Appelez <strong>{settings?.phone || '+257 61 24 90 34'}</strong> pour une assistance médicale urgente
                     </p>
                   </div>
                 </div>
@@ -123,88 +156,173 @@ const AppointmentPage = () => {
             {/* Form */}
             <div className="bg-white rounded-xl shadow-card p-8" data-aos="fade-left">
               {success && (
-                <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6">
-                  Votre demande de rendez-vous a été envoyée avec succès. Nous vous contacterons bientôt!
+                <div className="bg-green-50 border border-green-200 rounded-xl p-4 mb-6 animate-fade-in">
+                  <div className="flex items-start gap-3">
+                    <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0">
+                      <i className="bi bi-check-lg text-green-600"></i>
+                    </div>
+                    <div className="flex-1">
+                      <h4 className="font-medium text-green-800">Demande envoyée avec succès!</h4>
+                      <p className="text-sm text-green-700 mt-1">
+                        Votre demande de rendez-vous a été reçue. Nous vous contacterons dans les plus brefs délais pour confirmer votre rendez-vous.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setSuccess(false)}
+                      className="text-green-500 hover:text-green-700"
+                    >
+                      <i className="bi bi-x-lg"></i>
+                    </button>
+                  </div>
                 </div>
               )}
 
               {error && (
-                <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
-                  {error}
+                <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6">
+                  <div className="flex items-start gap-3">
+                    <div className="w-8 h-8 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0">
+                      <i className="bi bi-exclamation-lg text-red-600"></i>
+                    </div>
+                    <div className="flex-1">
+                      <h4 className="font-medium text-red-800">Erreur</h4>
+                      <p className="text-sm text-red-700 mt-1">{error}</p>
+                    </div>
+                    <button
+                      onClick={() => setError('')}
+                      className="text-red-500 hover:text-red-700"
+                    >
+                      <i className="bi bi-x-lg"></i>
+                    </button>
+                  </div>
                 </div>
               )}
 
-              <form onSubmit={handleSubmit}>
+              <form ref={formRef} onSubmit={handleSubmit} noValidate>
                 <div className="grid md:grid-cols-2 gap-4 mb-4">
-                  <input
-                    type="text"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleChange}
-                    placeholder="Votre Nom Complet"
-                    className="form-control"
-                    required
-                  />
-                  <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    placeholder="Votre Email"
-                    className="form-control"
-                    required
-                  />
+                  <div>
+                    <label htmlFor="appointment-name" className="block text-sm font-medium text-gray-700 mb-1">
+                      Nom Complet <span className="text-red-500" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                      id="appointment-name"
+                      type="text"
+                      name="name"
+                      value={formData.name}
+                      onChange={handleChange}
+                      placeholder="Ex: Jean Dupont"
+                      className="form-control"
+                      required
+                      aria-required="true"
+                      autoComplete="name"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="appointment-email" className="block text-sm font-medium text-gray-700 mb-1">
+                      Email <span className="text-red-500" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                      id="appointment-email"
+                      type="email"
+                      name="email"
+                      value={formData.email}
+                      onChange={handleChange}
+                      placeholder="Ex: jean@exemple.com"
+                      className="form-control"
+                      required
+                      aria-required="true"
+                      autoComplete="email"
+                    />
+                  </div>
                 </div>
                 <div className="grid md:grid-cols-2 gap-4 mb-4">
-                  <input
-                    type="tel"
-                    name="phone"
-                    value={formData.phone}
-                    onChange={handleChange}
-                    placeholder="Votre Téléphone"
-                    className="form-control"
-                    required
-                  />
-                  <select
-                    name="department"
-                    value={formData.department}
-                    onChange={handleChange}
-                    className="form-select"
-                    required
-                  >
-                    <option value="">Sélectionner Département</option>
-                    {mockDepartments.map((dept) => (
-                      <option key={dept.id} value={dept.id}>
-                        {dept.nameFr}
+                  <div>
+                    <label htmlFor="appointment-phone" className="block text-sm font-medium text-gray-700 mb-1">
+                      Téléphone <span className="text-red-500" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                      id="appointment-phone"
+                      type="tel"
+                      name="phone"
+                      value={formData.phone}
+                      onChange={handleChange}
+                      placeholder="Ex: +257 61 XX XX XX"
+                      className="form-control"
+                      required
+                      aria-required="true"
+                      autoComplete="tel"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="appointment-department" className="block text-sm font-medium text-gray-700 mb-1">
+                      Département
+                    </label>
+                    <select
+                      id="appointment-department"
+                      name="department"
+                      value={formData.department}
+                      onChange={handleChange}
+                      className="form-select"
+                      disabled={loadingData}
+                      aria-busy={loadingData}
+                    >
+                      <option value="">
+                        {loadingData ? 'Chargement...' : 'Sélectionner (Optionnel)'}
                       </option>
-                    ))}
-                  </select>
+                      {departments.map((dept) => (
+                        <option key={dept.id} value={dept.id}>
+                          {dept.nameFr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
                 <div className="grid md:grid-cols-2 gap-4 mb-4">
-                  <input
-                    type="date"
-                    name="date"
-                    value={formData.date}
-                    onChange={handleChange}
-                    className="form-control"
-                    required
-                  />
-                  <select
-                    name="doctor"
-                    value={formData.doctor}
-                    onChange={handleChange}
-                    className="form-select"
-                  >
-                    <option value="">Sélectionner Médecin (Optionnel)</option>
-                    {mockStaff.map((staff) => (
-                      <option key={staff.id} value={staff.id}>
-                        {staff.name} - {staff.specialtyFr}
+                  <div>
+                    <label htmlFor="appointment-date" className="block text-sm font-medium text-gray-700 mb-1">
+                      Date souhaitée <span className="text-red-500" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                      id="appointment-date"
+                      type="date"
+                      name="date"
+                      value={formData.date}
+                      onChange={handleChange}
+                      min={new Date().toISOString().split('T')[0]}
+                      className="form-control"
+                      required
+                      aria-required="true"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="appointment-doctor" className="block text-sm font-medium text-gray-700 mb-1">
+                      Médecin
+                    </label>
+                    <select
+                      id="appointment-doctor"
+                      name="doctor"
+                      value={formData.doctor}
+                      onChange={handleChange}
+                      className="form-select"
+                      disabled={loadingData}
+                      aria-busy={loadingData}
+                    >
+                      <option value="">
+                        {loadingData ? 'Chargement...' : 'Sélectionner (Optionnel)'}
                       </option>
-                    ))}
-                  </select>
+                      {doctors.map((staff) => (
+                        <option key={staff.id} value={staff.id}>
+                          {staff.name} {staff.specialtyFr ? `- ${staff.specialtyFr}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
                 <div className="mb-6">
+                  <label htmlFor="appointment-message" className="block text-sm font-medium text-gray-700 mb-1">
+                    Motif de la consultation
+                  </label>
                   <textarea
+                    id="appointment-message"
                     name="message"
                     value={formData.message}
                     onChange={handleChange}
@@ -217,10 +335,11 @@ const AppointmentPage = () => {
                   type="submit"
                   disabled={loading}
                   className="btn-primary w-full"
+                  aria-busy={loading}
                 >
                   {loading ? (
                     <span className="flex items-center justify-center gap-2">
-                      <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                      <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" aria-hidden="true"></span>
                       Envoi en cours...
                     </span>
                   ) : (

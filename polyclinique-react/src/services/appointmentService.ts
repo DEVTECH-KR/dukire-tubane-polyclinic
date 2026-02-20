@@ -1,16 +1,19 @@
+/**
+ * Appointment Service
+ * Handles all appointment-related API calls
+ */
 import { api } from './api';
 import { Appointment, AppointmentFormData, TimeSlot } from '../types';
 
-// Flag to use mock data (set to false when backend is ready)
-const USE_MOCK_DATA = true;
+// Use mock data based on environment variable
+const USE_MOCK_DATA = import.meta.env.VITE_ENABLE_MOCK_DATA === 'true';
 
 export const appointmentService = {
   /**
-   * Create a new appointment request
+   * Create a new appointment request (Public)
    */
   async create(data: AppointmentFormData): Promise<Appointment> {
     if (USE_MOCK_DATA) {
-      // Simulate API call
       return new Promise((resolve) => {
         setTimeout(() => {
           resolve({
@@ -28,8 +31,28 @@ export const appointmentService = {
         }, 1000);
       });
     }
-    const response = await api.post<Appointment>('/appointments', data);
-    return response.data.data;
+    
+    // Transform form data to match backend DTO
+    // Only include departmentId and doctorId if they have actual values
+    const apiData: Record<string, unknown> = {
+      patientName: data.name,
+      email: data.email,
+      phone: data.phone,
+      date: data.date,
+      message: data.message || undefined,
+    };
+    
+    // Only add departmentId if it's a valid UUID (not empty string)
+    if (data.department && data.department.trim()) {
+      apiData.departmentId = data.department;
+    }
+    
+    // Only add doctorId if it's a valid UUID (not empty string)
+    if (data.doctor && data.doctor.trim()) {
+      apiData.doctorId = data.doctor;
+    }
+    
+    return api.post<Appointment>('/appointments', apiData);
   },
 
   /**
@@ -37,7 +60,6 @@ export const appointmentService = {
    */
   async getAvailableSlots(date: string, doctorId?: string): Promise<TimeSlot[]> {
     if (USE_MOCK_DATA) {
-      // Return mock time slots
       const slots: TimeSlot[] = [
         { time: '08:00', isAvailable: true },
         { time: '08:30', isAvailable: true },
@@ -56,18 +78,87 @@ export const appointmentService = {
       ];
       return Promise.resolve(slots);
     }
-    const response = await api.get<TimeSlot[]>('/appointments/slots', { date, doctorId });
-    return response.data.data;
+    return api.get<TimeSlot[]>('/appointments/slots', { date, doctorId });
   },
 
   /**
-   * Cancel an appointment
+   * Cancel an appointment (Public - with token)
    */
   async cancel(id: string): Promise<boolean> {
     if (USE_MOCK_DATA) {
       return Promise.resolve(true);
     }
-    const response = await api.delete<{ success: boolean }>(`/appointments/${id}`);
-    return response.data.success;
+    await api.delete(`/appointments/${id}`);
+    return true;
+  },
+
+  // ===========================================
+  // Admin Operations
+  // ===========================================
+
+  /**
+   * Get all appointment requests (Admin)
+   */
+  async getAll(params?: {
+    status?: string;
+    departmentId?: string;
+    doctorId?: string;
+    startDate?: string;
+    endDate?: string;
+    page?: number;
+    pageSize?: number;
+  }): Promise<{ items: Appointment[]; total: number; page: number; pageSize: number }> {
+    return api.get<{ items: Appointment[]; total: number; page: number; pageSize: number }>('/admin/appointments', params);
+  },
+
+  /**
+   * Get appointment by ID (Admin)
+   */
+  async getById(id: string): Promise<Appointment> {
+    return api.get<Appointment>(`/admin/appointments/${id}`);
+  },
+
+  /**
+   * Validate/Confirm an appointment (Admin)
+   */
+  async validate(id: string, notes?: string): Promise<Appointment> {
+    return api.patch<Appointment>(`/admin/appointments/${id}/validate`, { notes });
+  },
+
+  /**
+   * Reject an appointment (Admin)
+   */
+  async reject(id: string, reason: string): Promise<Appointment> {
+    return api.patch<Appointment>(`/admin/appointments/${id}/reject`, { reason });
+  },
+
+  /**
+   * Complete an appointment (Admin)
+   */
+  async complete(id: string, notes?: string): Promise<Appointment> {
+    return api.patch<Appointment>(`/admin/appointments/${id}/complete`, { notes });
+  },
+
+  /**
+   * Get appointment statistics (Admin)
+   */
+  async getStats(): Promise<{
+    total: number;
+    pending: number;
+    validated: number;
+    rejected: number;
+    completed: number;
+    todayCount: number;
+  }> {
+    return api.get<{
+      total: number;
+      pending: number;
+      validated: number;
+      rejected: number;
+      completed: number;
+      todayCount: number;
+    }>('/admin/appointments/stats');
   },
 };
+
+export default appointmentService;

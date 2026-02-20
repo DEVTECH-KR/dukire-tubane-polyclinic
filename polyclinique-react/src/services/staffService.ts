@@ -1,9 +1,13 @@
+/**
+ * Staff/Doctors Service
+ * Handles all staff-related API calls
+ */
 import { api } from './api';
 import { Staff } from '../types';
 import { mockStaff } from '../data/mockData';
 
-// Flag to use mock data (set to false when backend is ready)
-const USE_MOCK_DATA = true;
+// Use mock data based on environment variable
+const USE_MOCK_DATA = import.meta.env.VITE_ENABLE_MOCK_DATA === 'true';
 
 export const staffService = {
   /**
@@ -13,8 +17,7 @@ export const staffService = {
     if (USE_MOCK_DATA) {
       return Promise.resolve(mockStaff);
     }
-    const response = await api.get<Staff[]>('/staff');
-    return response.data.data;
+    return api.get<Staff[]>('/staff');
   },
 
   /**
@@ -24,19 +27,27 @@ export const staffService = {
     if (USE_MOCK_DATA) {
       return Promise.resolve(mockStaff.find(s => s.id === id));
     }
-    const response = await api.get<Staff>(`/staff/${id}`);
-    return response.data.data;
+    return api.get<Staff>(`/staff/${id}`);
+  },
+
+  /**
+   * Get staff member by slug
+   */
+  async getBySlug(slug: string): Promise<Staff | undefined> {
+    if (USE_MOCK_DATA) {
+      return Promise.resolve(mockStaff.find(s => s.slug === slug));
+    }
+    return api.get<Staff>(`/staff/slug/${slug}`);
   },
 
   /**
    * Get staff by department
    */
-  async getByDepartment(department: string): Promise<Staff[]> {
+  async getByDepartment(departmentId: string): Promise<Staff[]> {
     if (USE_MOCK_DATA) {
-      return Promise.resolve(mockStaff.filter(s => s.department === department));
+      return Promise.resolve(mockStaff.filter(s => s.department === departmentId));
     }
-    const response = await api.get<Staff[]>('/staff', { department });
-    return response.data.data;
+    return api.get<Staff[]>('/staff', { departmentId });
   },
 
   /**
@@ -46,12 +57,11 @@ export const staffService = {
     if (USE_MOCK_DATA) {
       return Promise.resolve(mockStaff.filter(s => s.isSenior).slice(0, limit));
     }
-    const response = await api.get<Staff[]>('/staff/featured', { limit });
-    return response.data.data;
+    return api.get<Staff[]>('/staff/featured', { limit });
   },
 
   /**
-   * Search staff by name
+   * Search staff by name or specialty
    */
   async search(query: string): Promise<Staff[]> {
     if (USE_MOCK_DATA) {
@@ -63,7 +73,47 @@ export const staffService = {
         )
       );
     }
-    const response = await api.get<Staff[]>('/staff/search', { q: query });
-    return response.data.data;
+    return api.get<Staff[]>('/staff/search', { q: query });
+  },
+
+  // ===========================================
+  // Admin Operations
+  // ===========================================
+
+  /**
+   * Create a new doctor (Admin)
+   */
+  async create(data: Omit<Staff, 'id' | 'createdAt' | 'updatedAt'>): Promise<Staff> {
+    return api.post<Staff>('/admin/doctors', data);
+  },
+
+  /**
+   * Update a doctor (Admin)
+   */
+  async update(id: string, data: Partial<Staff>): Promise<Staff> {
+    return api.put<Staff>(`/admin/doctors/${id}`, data);
+  },
+
+  /**
+   * Delete a doctor (Admin)
+   */
+  async delete(id: string): Promise<void> {
+    await api.delete(`/admin/doctors/${id}`);
+  },
+
+  /**
+   * Toggle doctor active status (Admin)
+   */
+  async toggleActive(id: string): Promise<Staff> {
+    return api.patch<Staff>(`/admin/doctors/${id}/toggle-active`, {});
+  },
+
+  /**
+   * Toggle featured status (Admin)
+   */
+  async toggleFeatured(id: string): Promise<Staff> {
+    return api.patch<Staff>(`/admin/doctors/${id}/toggle-featured`, {});
   },
 };
+
+export default staffService;

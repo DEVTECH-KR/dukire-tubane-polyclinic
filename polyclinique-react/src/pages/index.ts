@@ -12,6 +12,7 @@ export { default as PartnersPage } from './PartnersPage';
 export { default as BecomePartnerPage } from './BecomePartnerPage';
 export { default as NewsPage } from './NewsPage';
 export { default as NewsDetailPage } from './NewsDetailPage';
+export { default as AnnouncementDetailPage } from './AnnouncementDetailPage';
 export { default as TermsPage } from './TermsPage';
 export { default as PrivacyPage } from './PrivacyPage';
 export { default as NotFoundPage } from './NotFoundPage';

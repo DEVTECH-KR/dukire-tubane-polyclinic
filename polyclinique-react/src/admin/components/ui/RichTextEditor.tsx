@@ -43,17 +43,59 @@ const RichTextEditor = ({
   const [linkUrl, setLinkUrl] = useState('');
   const [linkText, setLinkText] = useState('');
   const [linkError, setLinkError] = useState('');
+  
+  // Track if the editor is currently focused to prevent external updates from overwriting user input
+  const isFocusedRef = useRef(false);
+  // Track the last value we set internally (from user input)
+  const lastInternalValueRef = useRef<string | null>(null);
+  // Track if the change came from internal input
+  const isInternalChangeRef = useRef(false);
+  // Track the previous view mode to detect when switching back to edit
+  const prevViewModeRef = useRef(viewMode);
 
-  // Initialize content with sanitized HTML
+  // Initialize/update content with sanitized HTML
+  // Also re-initialize when switching back to edit mode from preview/html
   useEffect(() => {
-    if (editorRef.current) {
-      const sanitizedValue = sanitizeHtml(value);
-      if (sanitizedValue !== editorRef.current.innerHTML) {
-        editorRef.current.innerHTML = sanitizedValue;
-        updateCounts();
-      }
+    // Only run when in edit mode and editor ref is available
+    if (viewMode !== 'edit' || !editorRef.current) {
+      prevViewModeRef.current = viewMode;
+      return;
     }
-  }, [value]);
+
+    // Check if we just switched back to edit mode from another mode
+    const justSwitchedToEdit = prevViewModeRef.current !== 'edit';
+    prevViewModeRef.current = viewMode;
+
+    // If we just switched to edit mode, always re-populate the editor
+    // because the contentEditable div was destroyed and recreated
+    if (justSwitchedToEdit) {
+      const sanitizedValue = sanitizeHtml(value);
+      editorRef.current.innerHTML = sanitizedValue;
+      updateCounts();
+      return;
+    }
+
+    // Skip update if editor is focused (user is actively typing)
+    if (isFocusedRef.current) {
+      return;
+    }
+
+    // Skip update if this change came from internal input (user just typed)
+    if (isInternalChangeRef.current) {
+      isInternalChangeRef.current = false;
+      return;
+    }
+    
+    // Skip if the value matches what we last set internally
+    if (value === lastInternalValueRef.current) {
+      return;
+    }
+
+    // Update the editor content
+    const sanitizedValue = sanitizeHtml(value);
+    editorRef.current.innerHTML = sanitizedValue;
+    updateCounts();
+  }, [value, viewMode]);
 
   const updateCounts = () => {
     if (editorRef.current) {
@@ -67,6 +109,9 @@ const RichTextEditor = ({
     if (editorRef.current && onChange) {
       // Sanitize output before sending to parent
       const sanitizedContent = sanitizeHtml(editorRef.current.innerHTML);
+      // Mark this as an internal change to prevent the useEffect from resetting content
+      isInternalChangeRef.current = true;
+      lastInternalValueRef.current = sanitizedContent;
       onChange(sanitizedContent);
       updateCounts();
     }
@@ -270,6 +315,8 @@ const RichTextEditor = ({
             contentEditable={!disabled}
             onInput={handleInput}
             onPaste={handleInput}
+            onFocus={() => { isFocusedRef.current = true; }}
+            onBlur={() => { isFocusedRef.current = false; }}
             data-placeholder={placeholder}
             role="textbox"
             aria-multiline="true"

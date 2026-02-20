@@ -56,7 +56,7 @@ i18n
     
     // Default namespace
     defaultNS: 'common',
-    ns: ['common', 'nav', 'home', 'about', 'services', 'departments', 'doctors', 'contact', 'appointment', 'news', 'partners', 'footer'],
+    ns: ['common', 'nav', 'home', 'about', 'services', 'departments', 'doctors', 'contact', 'appointment', 'news', 'partners', 'footer', 'errors'],
     
     // Detection options
     detection: {

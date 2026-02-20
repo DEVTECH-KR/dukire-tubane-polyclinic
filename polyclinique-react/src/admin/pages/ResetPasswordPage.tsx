@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { validatePassword, validatePasswordsMatch, getPasswordStrength } from '../../utils/validation';
+import { useSettings } from '../../context';
+import authService from '../../services/authService';
 
 /**
  * ResetPasswordPage Component
- * Professional password reset flow with token validation
- * Backend-ready: prepared for API integration
+ * Professional password reset flow with real API integration
  */
 
 interface FormErrors {
@@ -14,6 +15,7 @@ interface FormErrors {
 }
 
 const ResetPasswordPage = () => {
+  const { settings } = useSettings();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const token = searchParams.get('token');
@@ -39,15 +41,9 @@ const ResetPasswordPage = () => {
       }
 
       try {
-        // TODO: Replace with actual API call
-        // const isValid = await authService.verifyResetToken(token);
-        
-        // Simulate token verification
-        await new Promise(resolve => setTimeout(resolve, 500));
-        
-        // For demo, token is valid if it looks like a token
-        const isValid = token.length > 10;
-        setIsTokenValid(isValid);
+        // Call actual API to validate token
+        const result = await authService.validateResetToken(token);
+        setIsTokenValid(result.valid);
       } catch {
         setIsTokenValid(false);
       }
@@ -88,11 +84,12 @@ const ResetPasswordPage = () => {
     setIsLoading(true);
 
     try {
-      // TODO: Replace with actual API call
-      // await authService.resetPassword(token, password);
-      
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      // Call actual API to reset password
+      await authService.resetPassword({
+        token: token!,
+        password,
+        confirmPassword,
+      });
       
       setIsSuccess(true);
       
@@ -102,8 +99,9 @@ const ResetPasswordPage = () => {
           state: { message: 'Votre mot de passe a été réinitialisé avec succès.' } 
         });
       }, 3000);
-    } catch {
-      setApiError('Une erreur est survenue. Le lien a peut-être expiré. Veuillez réessayer.');
+    } catch (error) {
+      const apiErr = error as { message?: string };
+      setApiError(apiErr.message || 'Une erreur est survenue. Le lien a peut-être expiré. Veuillez réessayer.');
     } finally {
       setIsLoading(false);
     }
@@ -137,7 +135,7 @@ const ResetPasswordPage = () => {
             </h1>
             
             <p className="text-gray-600 dark:text-gray-400 mb-6">
-              Ce lien de réinitialisation n'est plus valide. Les liens expirent après 1 heure pour des raisons de sécurité.
+              Ce lien de réinitialisation n'est plus valide. Les liens expirent après 5 minutes pour des raisons de sécurité.
             </p>
 
             <div className="space-y-3">
@@ -192,9 +190,17 @@ const ResetPasswordPage = () => {
         {/* Logo & Title */}
         <div className="text-center mb-8">
           <Link to="/" className="inline-block mb-6">
-            <div className="w-16 h-16 bg-gradient-to-br from-primary to-secondary rounded-2xl flex items-center justify-center mx-auto shadow-lg">
-              <i className="bi bi-hospital text-3xl text-white" aria-hidden="true"></i>
-            </div>
+            {settings?.logo ? (
+              <img 
+                src={settings.logo} 
+                alt={settings.clinicNameFr || 'Polyclinique'} 
+                className="h-16 w-auto mx-auto object-contain"
+              />
+            ) : (
+              <div className="w-16 h-16 bg-gradient-to-br from-primary to-secondary rounded-2xl flex items-center justify-center mx-auto shadow-lg">
+                <i className="bi bi-hospital text-3xl text-white" aria-hidden="true"></i>
+              </div>
+            )}
           </Link>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
             Nouveau mot de passe

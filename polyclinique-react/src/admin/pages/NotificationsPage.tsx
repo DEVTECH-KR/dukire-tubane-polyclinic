@@ -13,7 +13,8 @@ const NotificationsPage = () => {
     markAsRead, 
     markAllAsRead, 
     deleteNotification, 
-    deleteAllNotifications 
+    deleteAllNotifications,
+    isSocketConnected,
   } = useAdmin();
   const navigate = useNavigate();
   const [showDeleteAllModal, setShowDeleteAllModal] = useState(false);
@@ -67,7 +68,21 @@ const NotificationsPage = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Notifications</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Notifications</h1>
+            {/* Real-time connection status */}
+            <span 
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
+                isSocketConnected 
+                  ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' 
+                  : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
+              }`}
+              title={isSocketConnected ? 'Notifications en temps réel actives' : 'Connexion temps réel inactive'}
+            >
+              <span className={`w-2 h-2 rounded-full ${isSocketConnected ? 'bg-green-500 animate-pulse' : 'bg-gray-400'}`} />
+              {isSocketConnected ? 'Temps réel' : 'Hors ligne'}
+            </span>
+          </div>
           <p className="text-gray-500 mt-1">
             {unreadCount > 0 ? `${unreadCount} non lu(e)s` : 'Aucune notification non lue'}
           </p>

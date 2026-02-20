@@ -2,29 +2,61 @@ import { useState, useEffect } from 'react';
 import AOS from 'aos';
 import { PageTitle } from '../components/common';
 import { partnerService } from '../services';
-import { PartnershipApplication, PartnerCategory, PartnershipBenefit } from '../types';
+import { PartnerCategory, PartnershipBenefit } from '../types';
+
+// Form data type for the application form
+interface ApplicationFormData {
+  // Organization Information
+  organizationName: string;
+  category: PartnerCategory;
+  website: string;
+  address: string;
+  country: string;
+  organizationSize: string;
+  // Contact Person
+  contactPerson: string;
+  position: string;
+  email: string;
+  phone: string;
+  preferredContactMethod: string;
+  // Partnership Details
+  description: string;
+  partnershipGoals: string;
+  previousCollaborations: string;
+  expectedStartDate: string;
+  // Consent
+  privacyConsent: boolean;
+}
 
 const BecomePartnerPage = () => {
   const [benefits, setBenefits] = useState<PartnershipBenefit[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [submitMessage, setSubmitMessage] = useState('');
+  const [referenceNumber, setReferenceNumber] = useState('');
 
-  const [formData, setFormData] = useState<PartnershipApplication>({
+  const [formData, setFormData] = useState<ApplicationFormData>({
     organizationName: '',
-    organizationType: 'healthcare',
+    category: 'healthcare',
+    website: '',
+    address: '',
+    country: 'Burundi',
+    organizationSize: '',
     contactPerson: '',
     position: '',
     email: '',
     phone: '',
-    website: '',
-    address: '',
-    country: 'Burundi',
-    proposedPartnership: '',
-    objectives: '',
-    expectedBenefits: '',
+    preferredContactMethod: 'email',
+    description: '',
+    partnershipGoals: '',
     previousCollaborations: '',
-    additionalInfo: '',
+    expectedStartDate: '',
+    privacyConsent: false,
+  });
+
+  const [charCounts, setCharCounts] = useState({
+    description: 0,
+    partnershipGoals: 0,
   });
 
   useEffect(() => {
@@ -41,7 +73,7 @@ const BecomePartnerPage = () => {
     }
   };
 
-  const organizationTypes: { value: PartnerCategory; label: string }[] = [
+  const categoryOptions: { value: PartnerCategory; label: string }[] = [
     { value: 'healthcare', label: 'Organisation de santé' },
     { value: 'insurance', label: 'Compagnie d\'assurance' },
     { value: 'pharmaceutical', label: 'Industrie pharmaceutique' },
@@ -53,40 +85,69 @@ const BecomePartnerPage = () => {
     { value: 'other', label: 'Autre' },
   ];
 
+  const organizationSizeOptions = [
+    { value: '', label: 'Sélectionnez...' },
+    { value: '1-10', label: '1-10 employés' },
+    { value: '11-50', label: '11-50 employés' },
+    { value: '51-200', label: '51-200 employés' },
+    { value: '200+', label: 'Plus de 200 employés' },
+  ];
+
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    const { name, value, type } = e.target;
+    const newValue = type === 'checkbox' ? (e.target as HTMLInputElement).checked : value;
+    
+    setFormData(prev => ({ ...prev, [name]: newValue }));
+
+    // Update character counts for textareas
+    if (name === 'description' || name === 'partnershipGoals') {
+      setCharCounts(prev => ({ ...prev, [name]: value.length }));
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    if (!formData.privacyConsent) {
+      setSubmitStatus('error');
+      setSubmitMessage('Veuillez accepter la politique de confidentialité pour continuer.');
+      return;
+    }
+
     setIsSubmitting(true);
     setSubmitStatus('idle');
 
     try {
-      const response = await partnerService.submitApplication(formData);
+      // Prepare data for submission (exclude privacyConsent)
+      const { privacyConsent, ...submitData } = formData;
+      
+      const response = await partnerService.submitApplication(submitData);
       if (response.success) {
         setSubmitStatus('success');
         setSubmitMessage(response.message);
+        setReferenceNumber(response.referenceNumber || '');
         // Reset form
         setFormData({
           organizationName: '',
-          organizationType: 'healthcare',
+          category: 'healthcare',
+          website: '',
+          address: '',
+          country: 'Burundi',
+          organizationSize: '',
           contactPerson: '',
           position: '',
           email: '',
           phone: '',
-          website: '',
-          address: '',
-          country: 'Burundi',
-          proposedPartnership: '',
-          objectives: '',
-          expectedBenefits: '',
+          preferredContactMethod: 'email',
+          description: '',
+          partnershipGoals: '',
           previousCollaborations: '',
-          additionalInfo: '',
+          expectedStartDate: '',
+          privacyConsent: false,
         });
+        setCharCounts({ description: 0, partnershipGoals: 0 });
       }
     } catch (error) {
       setSubmitStatus('error');
@@ -151,7 +212,7 @@ const BecomePartnerPage = () => {
                 Formulaire de demande de partenariat
               </h2>
               <p className="text-gray-600">
-                Remplissez le formulaire ci-dessous et notre équipe vous contactera sous 48 heures.
+                Remplissez le formulaire ci-dessous. Notre équipe examinera votre demande dans un délai de 5 à 7 jours ouvrables.
               </p>
             </div>
 
@@ -166,7 +227,14 @@ const BecomePartnerPage = () => {
                 <h3 className="text-xl font-semibold text-green-800 mb-2">
                   Demande envoyée avec succès!
                 </h3>
-                <p className="text-green-700">{submitMessage}</p>
+                <p className="text-green-700 mb-4">{submitMessage}</p>
+                {referenceNumber && (
+                  <div className="bg-white rounded-lg p-4 inline-block">
+                    <p className="text-sm text-gray-600 mb-1">Votre numéro de référence:</p>
+                    <p className="text-2xl font-bold text-primary tracking-wider">{referenceNumber}</p>
+                    <p className="text-xs text-gray-500 mt-2">Conservez ce numéro pour le suivi de votre demande.</p>
+                  </div>
+                )}
               </div>
             ) : (
               <form
@@ -174,16 +242,16 @@ const BecomePartnerPage = () => {
                 className="bg-white rounded-xl shadow-card p-8"
                 data-aos="fade-up"
               >
-                {/* Organization Info */}
+                {/* Section 1: Organization Information */}
                 <div className="mb-8">
                   <h3 className="text-lg font-semibold text-primary mb-4 pb-2 border-b border-gray-200">
                     <i className="bi bi-building mr-2"></i>
-                    Informations sur l'organisation
+                    1. Informations sur l'organisation
                   </h3>
                   <div className="grid md:grid-cols-2 gap-6">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Nom de l'organisation *
+                        Nom de l'organisation <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="text"
@@ -197,18 +265,35 @@ const BecomePartnerPage = () => {
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Type d'organisation *
+                        Catégorie <span className="text-red-500">*</span>
                       </label>
                       <select
-                        name="organizationType"
-                        value={formData.organizationType}
+                        name="category"
+                        value={formData.category}
                         onChange={handleChange}
                         required
                         className="form-select"
                       >
-                        {organizationTypes.map((type) => (
+                        {categoryOptions.map((type) => (
                           <option key={type.value} value={type.value}>
                             {type.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Taille de l'organisation
+                      </label>
+                      <select
+                        name="organizationSize"
+                        value={formData.organizationSize}
+                        onChange={handleChange}
+                        className="form-select"
+                      >
+                        {organizationSizeOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
                           </option>
                         ))}
                       </select>
@@ -228,44 +313,43 @@ const BecomePartnerPage = () => {
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Pays *
-                      </label>
-                      <input
-                        type="text"
-                        name="country"
-                        value={formData.country}
-                        onChange={handleChange}
-                        required
-                        className="form-control"
-                      />
-                    </div>
-                    <div className="md:col-span-2">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Adresse *
+                        Adresse
                       </label>
                       <input
                         type="text"
                         name="address"
                         value={formData.address}
                         onChange={handleChange}
-                        required
                         className="form-control"
-                        placeholder="Adresse complète"
+                        placeholder="Adresse de l'organisation"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Pays
+                      </label>
+                      <input
+                        type="text"
+                        name="country"
+                        value={formData.country}
+                        onChange={handleChange}
+                        className="form-control"
+                        placeholder="Burundi"
                       />
                     </div>
                   </div>
                 </div>
 
-                {/* Contact Info */}
+                {/* Section 2: Contact Person */}
                 <div className="mb-8">
                   <h3 className="text-lg font-semibold text-primary mb-4 pb-2 border-b border-gray-200">
                     <i className="bi bi-person mr-2"></i>
-                    Personne de contact
+                    2. Personne de contact
                   </h3>
                   <div className="grid md:grid-cols-2 gap-6">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Nom complet *
+                        Nom complet <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="text"
@@ -279,21 +363,20 @@ const BecomePartnerPage = () => {
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Fonction *
+                        Fonction / Poste
                       </label>
                       <input
                         type="text"
                         name="position"
                         value={formData.position}
                         onChange={handleChange}
-                        required
                         className="form-control"
-                        placeholder="Votre fonction dans l'organisation"
+                        placeholder="Ex: Directeur, Responsable partenariats..."
                       />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Email *
+                        Email <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="email"
@@ -307,7 +390,7 @@ const BecomePartnerPage = () => {
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Téléphone *
+                        Téléphone <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="tel"
@@ -319,57 +402,75 @@ const BecomePartnerPage = () => {
                         placeholder="+257 XX XX XX XX"
                       />
                     </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Mode de contact préféré
+                      </label>
+                      <div className="flex flex-wrap gap-4">
+                        {[
+                          { value: 'email', label: 'Email' },
+                          { value: 'phone', label: 'Téléphone' },
+                          { value: 'both', label: 'Les deux' },
+                        ].map((option) => (
+                          <label key={option.value} className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="radio"
+                              name="preferredContactMethod"
+                              value={option.value}
+                              checked={formData.preferredContactMethod === option.value}
+                              onChange={handleChange}
+                              className="w-4 h-4 text-secondary focus:ring-secondary"
+                            />
+                            <span className="text-gray-700">{option.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                {/* Partnership Details */}
+                {/* Section 3: Partnership Details */}
                 <div className="mb-8">
                   <h3 className="text-lg font-semibold text-primary mb-4 pb-2 border-b border-gray-200">
                     <i className="bi bi-handshake mr-2"></i>
-                    Détails du partenariat
+                    3. Détails du partenariat
                   </h3>
                   <div className="space-y-6">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Type de partenariat proposé *
+                        Description de votre organisation <span className="text-red-500">*</span>
                       </label>
                       <textarea
-                        name="proposedPartnership"
-                        value={formData.proposedPartnership}
+                        name="description"
+                        value={formData.description}
                         onChange={handleChange}
                         required
-                        rows={3}
+                        rows={4}
+                        maxLength={2000}
                         className="form-control"
-                        placeholder="Décrivez le type de partenariat que vous souhaitez établir..."
+                        placeholder="Décrivez votre organisation, ses activités et son domaine d'expertise..."
                       />
+                      <p className="text-xs text-gray-500 mt-1 text-right">
+                        {charCounts.description}/2000 caractères
+                      </p>
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Objectifs du partenariat *
+                        Objectifs du partenariat <span className="text-red-500">*</span>
                       </label>
                       <textarea
-                        name="objectives"
-                        value={formData.objectives}
+                        name="partnershipGoals"
+                        value={formData.partnershipGoals}
                         onChange={handleChange}
                         required
-                        rows={3}
+                        rows={4}
+                        maxLength={2000}
                         className="form-control"
-                        placeholder="Quels sont vos objectifs principaux pour ce partenariat?"
+                        placeholder="Quels sont vos objectifs pour ce partenariat? Quels bénéfices mutuels attendez-vous?"
                       />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Bénéfices attendus *
-                      </label>
-                      <textarea
-                        name="expectedBenefits"
-                        value={formData.expectedBenefits}
-                        onChange={handleChange}
-                        required
-                        rows={3}
-                        className="form-control"
-                        placeholder="Quels bénéfices mutuels attendez-vous de ce partenariat?"
-                      />
+                      <p className="text-xs text-gray-500 mt-1 text-right">
+                        {charCounts.partnershipGoals}/2000 caractères
+                      </p>
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -379,24 +480,67 @@ const BecomePartnerPage = () => {
                         name="previousCollaborations"
                         value={formData.previousCollaborations}
                         onChange={handleChange}
-                        rows={2}
+                        rows={3}
                         className="form-control"
-                        placeholder="Avez-vous déjà collaboré avec des établissements de santé? (optionnel)"
+                        placeholder="Avez-vous déjà collaboré avec des établissements de santé? Si oui, lesquels?"
                       />
                     </div>
-                    <div>
+                    <div className="md:w-1/2">
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Informations complémentaires
+                        Date de début souhaitée
                       </label>
-                      <textarea
-                        name="additionalInfo"
-                        value={formData.additionalInfo}
+                      <input
+                        type="date"
+                        name="expectedStartDate"
+                        value={formData.expectedStartDate}
                         onChange={handleChange}
-                        rows={2}
+                        min={new Date().toISOString().split('T')[0]}
                         className="form-control"
-                        placeholder="Autres informations pertinentes... (optionnel)"
                       />
                     </div>
+                  </div>
+                </div>
+
+                {/* Section 4: Consent and Expectations */}
+                <div className="mb-8">
+                  <h3 className="text-lg font-semibold text-primary mb-4 pb-2 border-b border-gray-200">
+                    <i className="bi bi-shield-check mr-2"></i>
+                    4. Consentement et informations
+                  </h3>
+                  
+                  {/* Processing Time Notice */}
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                    <div className="flex items-start gap-3">
+                      <i className="bi bi-info-circle text-blue-600 text-lg mt-0.5"></i>
+                      <div>
+                        <p className="font-medium text-blue-800">Délai de traitement</p>
+                        <p className="text-sm text-blue-700 mt-1">
+                          Votre demande sera examinée dans un délai de <strong>5 à 7 jours ouvrables</strong>. 
+                          Vous recevrez une notification par email dès qu'une décision sera prise.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Privacy Consent */}
+                  <div className="flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      id="privacyConsent"
+                      name="privacyConsent"
+                      checked={formData.privacyConsent}
+                      onChange={handleChange}
+                      className="w-5 h-5 mt-0.5 text-secondary focus:ring-secondary rounded"
+                    />
+                    <label htmlFor="privacyConsent" className="text-sm text-gray-700 cursor-pointer">
+                      J'accepte que mes données personnelles soient traitées conformément à la{' '}
+                      <a href="/privacy" target="_blank" className="text-secondary hover:underline">
+                        politique de confidentialité
+                      </a>{' '}
+                      de la Polyclinique Dukire Tubane. Je comprends que ces informations seront utilisées 
+                      uniquement dans le cadre de l'évaluation de ma demande de partenariat.
+                      <span className="text-red-500"> *</span>
+                    </label>
                   </div>
                 </div>
 
@@ -411,7 +555,7 @@ const BecomePartnerPage = () => {
                 <div className="flex justify-end">
                   <button
                     type="submit"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || !formData.privacyConsent}
                     className="btn-primary px-8 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isSubmitting ? (
